@@ -16,7 +16,7 @@ function pedir(f,a,ok,er){fetch(API,{method:'POST',credentials:'omit',body:JSON.
 .then(function(j){if(j.erro)er(new Error(j.erro));else ok(j.r)},function(){er(new Error('Sem resposta do painel. Confira a internet e tente de novo.'))})}
 function m(ok,er){return new Proxy({},{get:function(_,p){if(p==='withSuccessHandler')return function(f){return m(f,er)};if(p==='withFailureHandler')return function(f){return m(ok,f)};
 return function(){pedir(p,[].slice.call(arguments),ok,er)}}})}
-window.google={script:{run:m()}};addEventListener('hashchange',function(){location.reload()})})();
+window.google={script:{run:m()}};addEventListener('hashchange',function(){if(/k=/.test(location.hash))location.reload()})})();
 </script>
 <meta charset="utf-8">
 <style>
@@ -27,6 +27,8 @@ header{background:var(--tinta);color:#f7f4ef;padding:34px 20px 26px;text-align:c
 header img{display:block;width:min(270px,74vw);height:auto;margin:0 auto 22px}
 .caixa{max-width:820px;margin:0 auto}
 h1{font-size:.8125rem;margin:0;font-weight:400;letter-spacing:.24em;text-indent:.24em;text-transform:uppercase;color:#d9c7ae}
+#sair{background:none;color:#d9c7ae;border-color:#5a5047;margin-top:12px;min-height:44px}
+.entrada{max-width:380px;margin:32px auto}.entrada .p{width:100%}
 header p{margin:6px 0 0;color:#efe9e0;font-size:1.0625rem}
 nav{display:flex;justify-content:center;gap:4px;border-bottom:1px solid var(--linha);margin:0 0 20px}
 nav button{border:0;background:none;padding:16px 12px 14px;color:var(--suave);border-bottom:2px solid transparent;border-radius:0;white-space:nowrap;margin-bottom:-1px}
@@ -50,7 +52,7 @@ ul{list-style:none;margin:12px 0;padding:0}li{display:flex;gap:12px;align-items:
 li input{width:22px;height:22px;flex:none}li a,li span{padding:9px 0;overflow-wrap:anywhere}a{color:#6b4518}
 li.ok a,li.ok span{color:var(--suave);text-decoration:line-through}
 label.c{display:block;margin:14px 0 4px;font-weight:600;font-size:.9375rem}
-input[type=text],input[type=email],input[type=date],textarea,select{width:100%;padding:10px 12px;border:1px solid #b9afa2;border-radius:3px;background:#fff;min-height:44px}
+input[type=password],input[type=text],input[type=email],input[type=date],textarea,select{width:100%;padding:10px 12px;border:1px solid #b9afa2;border-radius:3px;background:#fff;min-height:44px}
 textarea{min-height:88px;resize:vertical}.dois{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .botoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.marca{display:flex;gap:10px;align-items:center;min-height:44px}.marca input{width:20px;height:20px}
 .resumo{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0 0 14px}.resumo b{font-variant-numeric:tabular-nums}
@@ -59,12 +61,12 @@ textarea{min-height:88px;resize:vertical}.dois{display:grid;grid-template-column
 </style>
 </head>
 <body>
-<header><div class="caixa"><img src="logo.png" alt="Casa Nobre Conceito" width="840" height="166"><h1 id="loja">Tarefas</h1><p id="quem">Carregando...</p></div></header>
+<header><div class="caixa"><img src="logo.png" alt="Casa Nobre Conceito" width="840" height="166"><h1 id="loja">Tarefas</h1><p id="quem">Carregando...</p><button type="button" id="sair" hidden>Sair</button></div></header>
 <main class="caixa"><nav id="abas" hidden></nav><div id="tela"></div></main>
 <div id="aviso" role="status" aria-live="polite" hidden></div>
 <script>
 (function(){
-var K=(location.hash.match(/k=([a-f0-9]{64})/)||[])[1]||'',D=null,aba='minhas',aberta='',form=null,filtro='todas',pessoa='',ocupado=false,relogio,rascunho={};
+var K='',CONVITE=(location.hash.match(/k=([a-f0-9]{64})/)||[])[1]||'',D=null,aba='minhas',aberta='',form=null,filtro='todas',pessoa='',ocupado=false,relogio,rascunho={};
 var $=function(i){return document.getElementById(i)};
 function el(tag,at,filhos){var n=document.createElement(tag);at=at||{};
  Object.keys(at).forEach(function(a){if(a.slice(0,2)==='on')n.addEventListener(a.slice(2),at[a]);else if(a in n&&a!=='list')n[a]=at[a];else n.setAttribute(a,at[a])});
@@ -72,7 +74,24 @@ function el(tag,at,filhos){var n=document.createElement(tag);at=at||{};
 function avisar(t,erro){var a=$('aviso');a.textContent=t;a.className=erro?'erro':'';a.hidden=false;clearTimeout(relogio);relogio=setTimeout(function(){a.hidden=true},erro?8000:3500)}
 function chamar(fn,args,depois){if(ocupado)return;ocupado=true;travar(true);if(D)avisar('Salvando...');
  google.script.run.withSuccessHandler(function(r){ocupado=false;D=r;$('aviso').hidden=true;if(depois)depois();desenhar();if(r.aviso)avisar(r.aviso,true)})
- .withFailureHandler(function(e){ocupado=false;if(D)desenharSeSemForm();else{$('quem').textContent='';$('tela').replaceChildren(el('p',{className:'vazio'},limpa(e)))}travar(false);avisar(limpa(e),true)})[fn].apply(null,[K].concat(args||[]))}
+ .withFailureHandler(function(e){ocupado=false;if(/^Sua sessão/.test(limpa(e))){travar(false);fora();return avisar(limpa(e),true)}if(D)desenharSeSemForm();else{$('quem').textContent='';$('tela').replaceChildren(el('p',{className:'vazio'},limpa(e)))}travar(false);avisar(limpa(e),true)})[fn].apply(null,[K].concat(args||[]))}
+function guardar(k){K=k;try{k?localStorage.setItem('painel-sessao',k):localStorage.removeItem('painel-sessao')}catch(e){}}
+function pedir(fn,args,ok,erro){if(ocupado)return;ocupado=true;travar(true);avisar('Um momento...');
+ google.script.run.withSuccessHandler(function(r){ocupado=false;travar(false);$('aviso').hidden=true;ok(r)}).withFailureHandler(function(e){ocupado=false;travar(false);avisar(limpa(e),true);if(erro)erro(e)})[fn].apply(null,args)}
+function dentro(r){guardar(r.k);CONVITE='';if(location.hash)history.replaceState(null,'',location.pathname);D=r.painel;form=null;aba='minhas';aberta='';desenhar()}
+function fora(){guardar('');D=null;form=null;rascunho={};$('abas').hidden=true;$('sair').hidden=true;telaEntrar()}
+function campoSenha(id,rot,auto,dica){var c=campo(id,rot,'password','',dica),i=c.querySelector('input');i.autocomplete=auto;i.required=true;
+ c.append(el('label',{className:'marca'},[el('input',{type:'checkbox',onchange:function(e){i.type=e.target.checked?'text':'password'}}),'Mostrar senha']));return c}
+function telaEntrar(){$('quem').textContent='Entre para ver as suas tarefas';
+ var u=campo('usuario','Usuário ou e-mail','text',''),iu=u.querySelector('input');iu.autocomplete='username';iu.required=true;iu.setAttribute('autocapitalize','none');iu.spellcheck=false;
+ $('tela').replaceChildren(el('form',{className:'entrada',onsubmit:function(e){e.preventDefault();pedir('entrar',[iu.value,$('senha').value],dentro)}},[u,campoSenha('senha','Senha','current-password'),
+  el('div',{className:'botoes'},el('button',{type:'submit',className:'p'},'Entrar')),el('p',{className:'nota'},'Esqueceu a senha? Peça um link novo ao gestor.')]))}
+function telaCriar(c){$('quem').textContent='Oi, '+c.nome;
+ var iu=el('input',{type:'text',value:c.usuario,readOnly:true,id:'usuario'});iu.autocomplete='username';
+ $('tela').replaceChildren(el('form',{className:'entrada',onsubmit:function(e){e.preventDefault();if($('senha').value!==$('senha2').value)return avisar('As duas senhas estão diferentes.',true);pedir('criarSenha',[CONVITE,$('senha').value],dentro)}},[
+  el('h2',{},'Crie a sua senha'),el('p',{className:'nota'},'Nas próximas vezes, entre com este usuário e a senha que você criar agora.'),el('label',{className:'c',htmlFor:'usuario'},'Seu usuário'),iu,
+  campoSenha('senha','Senha nova','new-password','Pelo menos 8 caracteres. Não use a senha de outro serviço.'),campoSenha('senha2','Repita a senha','new-password'),
+  el('div',{className:'botoes'},el('button',{type:'submit',className:'p'},'Criar senha e entrar'))]))}
 function desenharSeSemForm(){if(!form)desenhar()}
 function limpa(e){return String(e&&e.message||e).replace(/^(Error|Exception): /,'')}
 function travar(s){document.querySelectorAll('button,li input').forEach(function(b){b.disabled=s})}
@@ -85,7 +104,7 @@ function copiar(txt,ok){function velho(){var a=el('textarea',{value:txt});docume
 function link(u){return /^https?:\/\//.test(u)}
 
 function desenhar(){
- if(!document.querySelector('header img'))$('loja').textContent=D.loja+' · Tarefas';$('quem').textContent='Oi, '+D.eu.nome;var n=$('abas');n.hidden=!D.eu.gestor;
+ if(!document.querySelector('header img'))$('loja').textContent=D.loja+' · Tarefas';$('quem').textContent='Oi, '+D.eu.nome;$('sair').hidden=false;$('sair').disabled=false;var n=$('abas');n.hidden=!D.eu.gestor;
  n.replaceChildren.apply(n,[['minhas','Minhas tarefas'],['equipe','Acompanhar'],['pessoas','Pessoas']].map(function(a){
   return el('button',{type:'button','aria-current':String(aba===a[0]),onclick:function(){aba=a[0];aberta='';form=null;desenhar()}},a[1])}));
  $('tela').replaceChildren(form?form():aba==='equipe'?telaEquipe():aba==='pessoas'?telaPessoas():telaMinhas())}
@@ -155,13 +174,13 @@ function formTarefa(t){
   el('div',{className:'botoes'},[el('button',{type:'submit',className:'p'},'Salvar tarefa'),el('button',{type:'button',onclick:function(){form=null;desenhar()}},'Cancelar')])]);return f}
 
 function telaPessoas(){
- return el('div',{},[el('p',{className:'nota'},'Cada pessoa tem um link só dela. Quem tem o link entra como ela, então não mande em grupo.'),
+ return el('div',{},[el('p',{className:'nota'},'O link de cada pessoa serve uma vez, para ela criar a senha. Mande só para ela, nunca em grupo.'),
   el('button',{type:'button',className:'p',onclick:function(){abrirPessoa(null)}},'Adicionar pessoa'),
   el('div',{style:'margin-top:16px'},D.pessoas.map(function(p){
-   var txt='Oi, '+p.nome+'! Este é o seu link de tarefas da '+D.loja+'. É só seu, guarde nos favoritos: '+p.link;
-   return el('section',{className:'cartao',style:'padding:14px 16px'},[el('strong',{},p.nome+(p.ativo?'':' (desativada)')),el('div',{className:'nota'},[p.papel==='gestor'?'Gestor':'Equipe',p.email||'sem e-mail'].join(' · ')),
-    el('div',{className:'botoes'},[p.ativo?el('button',{type:'button',onclick:function(){copiar(p.link,'Link copiado')}},'Copiar link'):null,
-     p.ativo&&p.id!==D.eu.id?el('button',{type:'button',onclick:function(){open('https://wa.me/?text='+encodeURIComponent(txt),'_blank','noopener')}},'Enviar no WhatsApp'):null,
+   var txt='Oi, '+p.nome+'! Este é o seu link para criar a senha do painel de tarefas da '+D.loja+'. Ele é só seu e vale uma vez: '+p.link;
+   return el('section',{className:'cartao',style:'padding:14px 16px'},[el('strong',{},p.nome+(p.ativo?'':' (desativada)')),el('div',{className:'nota'},[p.papel==='gestor'?'Gestor':'Equipe','usuário: '+p.usuario,p.email||'sem e-mail',p.temSenha?'senha criada':'ainda sem senha'].join(' · ')),
+    el('div',{className:'botoes'},[p.ativo&&!p.temSenha?el('button',{type:'button',onclick:function(){copiar(p.link,'Link copiado')}},'Copiar link'):null,
+     p.ativo&&!p.temSenha&&p.id!==D.eu.id?el('button',{type:'button',onclick:function(){open('https://wa.me/?text='+encodeURIComponent(txt),'_blank','noopener')}},'Enviar no WhatsApp'):null,
      el('button',{type:'button',onclick:function(){abrirPessoa(p)}},'Editar')])])}))])}
 function abrirPessoa(p){var no=null;form=function(){return no||(no=formPessoa(p))};desenhar();scrollTo(0,0)}
 function formPessoa(p){var ed=!!p;p=p||{papel:'equipe',ativo:true};var eu=p.id===D.eu.id;
@@ -170,8 +189,11 @@ function formPessoa(p){var ed=!!p;p=p||{papel:'equipe',ativo:true};var eu=p.id==
   el('label',{className:'marca'},[el('input',{type:'checkbox',id:'gestor',checked:p.papel==='gestor',disabled:eu}),'Gestor: cria tarefas e vê as de todos']),
   el('label',{className:'marca',hidden:!ed},[el('input',{type:'checkbox',id:'ativo',checked:p.ativo,disabled:eu}),'Acesso ativo']),
   el('div',{className:'botoes'},[el('button',{type:'submit',className:'p'},'Salvar pessoa'),el('button',{type:'button',onclick:function(){form=null;desenhar()}},'Cancelar'),
-   ed&&!eu?el('button',{type:'button',onclick:function(){if(!this.dataset.certeza){this.dataset.certeza='1';this.textContent='O link atual para de funcionar. Trocar?';return}chamar('trocarLink',[p.id],function(){form=null;avisar('Link trocado')})}},'Trocar link'):null])])}
-chamar('carregar',[]);
+   ed&&!eu?el('button',{type:'button',onclick:function(){if(!this.dataset.certeza){this.dataset.certeza='1';this.textContent='A senha atual para de funcionar. Continuar?';return}chamar('trocarLink',[p.id],function(){form=null;aba='pessoas';avisar('Pronto. Mande o link novo para a pessoa.')})}},'Pedir senha nova'):null])])}
+$('sair').onclick=function(){pedir('sair',[K],fora,fora)};
+try{K=localStorage.getItem('painel-sessao')||''}catch(e){}
+if(CONVITE)pedir('verConvite',[CONVITE],telaCriar,function(){CONVITE='';history.replaceState(null,'',location.pathname);if(K)chamar('carregar',[]);else telaEntrar()});
+else if(K)chamar('carregar',[]);else telaEntrar();
 })();
 </script>
 </body>
