@@ -30,8 +30,8 @@ h1{font-size:.8125rem;margin:0;font-weight:400;letter-spacing:.24em;text-indent:
 #sair{background:none;color:#d9c7ae;border-color:#5a5047;margin-top:12px;min-height:44px}
 .entrada{max-width:380px;margin:32px auto}.entrada .p{width:100%}
 header p{margin:6px 0 0;color:#efe9e0;font-size:1.0625rem}
-nav{display:flex;justify-content:center;gap:4px;border-bottom:1px solid var(--linha);margin:0 0 20px}
-nav button{border:0;background:none;padding:16px 12px 14px;color:var(--suave);border-bottom:2px solid transparent;border-radius:0;white-space:nowrap;margin-bottom:-1px}
+nav{display:flex;justify-content:center;justify-content:safe center;overflow-x:auto;gap:4px;border-bottom:1px solid var(--linha);margin:0 0 20px}
+nav button{border:0;background:none;padding:16px 12px 14px;color:var(--suave);border-bottom:2px solid transparent;border-radius:0;white-space:nowrap}@media(max-width:480px){nav{gap:0}nav button{padding:16px 7px 14px;font-size:.9375rem}}
 nav button[aria-current=true]{color:var(--tinta);border-color:var(--bronze);font-weight:600}
 main{padding:0 16px 72px}h2{font-size:1.0625rem;margin:30px 0 12px;font-weight:600}
 button,input,textarea,select{font:inherit;color:inherit}
@@ -66,7 +66,7 @@ textarea{min-height:88px;resize:vertical}.dois{display:grid;grid-template-column
 <div id="aviso" role="status" aria-live="polite" hidden></div>
 <script>
 (function(){
-var K='',CONVITE=(location.hash.match(/k=([a-f0-9]{64})/)||[])[1]||'',D=null,aba='minhas',aberta='',form=null,filtro='todas',pessoa='',ocupado=false,relogio,rascunho={};
+var K='',CONVITE=(location.hash.match(/k=([a-f0-9]{64})/)||[])[1]||'',D=null,aba='minhas',aberta='',form=null,filtro='todas',pessoa='',ocupado=false,relogio,rascunho={},mes='';
 var $=function(i){return document.getElementById(i)};
 function el(tag,at,filhos){var n=document.createElement(tag);at=at||{};
  Object.keys(at).forEach(function(a){if(a.slice(0,2)==='on')n.addEventListener(a.slice(2),at[a]);else if(a in n&&a!=='list')n[a]=at[a];else n.setAttribute(a,at[a])});
@@ -104,10 +104,10 @@ function copiar(txt,ok){function velho(){var a=el('textarea',{value:txt});docume
 function link(u){return /^https?:\/\//.test(u)}
 
 function desenhar(){
- if(!document.querySelector('header img'))$('loja').textContent=D.loja+' · Tarefas';$('quem').textContent='Oi, '+D.eu.nome;$('sair').hidden=false;$('sair').disabled=false;var n=$('abas');n.hidden=!D.eu.gestor;
- n.replaceChildren.apply(n,[['minhas','Minhas tarefas'],['equipe','Acompanhar'],['pessoas','Pessoas']].map(function(a){
+ if(!document.querySelector('header img'))$('loja').textContent=D.loja+' · Tarefas';$('quem').textContent='Oi, '+D.eu.nome;$('sair').hidden=false;$('sair').disabled=false;var n=$('abas');var ab=[['minhas',D.eu.gestor?'Tarefas':'Minhas tarefas']].concat(D.aniversarios?[['aniv','Aniversários']]:[],D.eu.gestor?[['equipe','Acompanhar'],['pessoas','Pessoas']]:[]);if(!ab.some(function(a){return a[0]===aba}))aba='minhas';n.hidden=ab.length<2;
+ n.replaceChildren.apply(n,ab.map(function(a){
   return el('button',{type:'button','aria-current':String(aba===a[0]),onclick:function(){aba=a[0];aberta='';form=null;desenhar()}},a[1])}));
- $('tela').replaceChildren(form?form():aba==='equipe'?telaEquipe():aba==='pessoas'?telaPessoas():telaMinhas())}
+ $('tela').replaceChildren(form?form():aba==='aniv'?telaAniv():aba==='equipe'?telaEquipe():aba==='pessoas'?telaPessoas():telaMinhas())}
 
 function telaMinhas(){
  var m=D.tarefas.filter(function(t){return t.pessoa===D.eu.id&&t.arquivada!=='sim'}).sort(function(a,b){return (a.prazo||'9')<(b.prazo||'9')?-1:1});
@@ -144,6 +144,37 @@ function corpo(t,meu){
    el('button',{type:'button',onclick:function(){chamar('arquivar',[t.id,t.arquivada!=='sim'],function(){aberta=''})}},t.arquivada==='sim'?'Tirar do arquivo':'Arquivar')]))}
  return c}
 
+var MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+function telaAniv(){
+ var l=D.aniversarios.slice().sort(function(a,b){return a.data<b.data?-1:a.data>b.data?1:a.nome.localeCompare(b.nome)}),atual=D.hoje.slice(5,7),c=el('div');
+ c.append(el('label',{className:'c'},['Mostrar',el('select',{onchange:function(e){mes=e.target.value;aberta='';desenhar()}},[['','Hoje e próximos dias']].concat(MESES.map(function(m,i){return[('0'+(i+1)).slice(-2),m[0].toUpperCase()+m.slice(1)]})).map(function(o){return el('option',{value:o[0],selected:o[0]===mes},o[1])}))]),
+  el('p',{className:'nota'},'Presente: decida dois dias antes. Vale para quem já comprou, indicou ou tem proposta aberta.'));
+ var g=mes?[[MESES[mes-1][0].toUpperCase()+MESES[mes-1].slice(1),function(a){return a.dia.slice(0,2)===mes}]]:[['Hoje',function(a){return a.faltam===0}],['Próximos 7 dias',function(a){return a.faltam>0&&a.faltam<8}],
+  ['Passaram nos últimos 7 dias, sem parabéns',function(a){return a.faltam<0&&a.faltam>-8&&!a.parabens}],['Mais adiante em '+MESES[atual-1],function(a){return a.faltam>7&&a.dia.slice(0,2)===atual}]];
+ if(mes)l.sort(function(a,b){return a.dia<b.dia?-1:a.dia>b.dia?1:0});
+ g.forEach(function(x,i){var v=l.filter(x[1]);if(v.length||(!mes&&i<2))c.append(el('h2',{},x[0]+' ('+v.length+')'),v.length?el('div',{},v.map(cartaoAniv)):el('p',{className:'nota'},i?'Ninguém nos próximos 7 dias.':'Ninguém faz aniversário hoje.'))});
+ return c}
+function primeiroNome(n){var p=n.trim().split(/\s+/);
+ return p.length<2||/arq|est[uú]d|studio|ateli|interior|design|engenh|projet|constru|assoc|escrit|casa|decor|ltda|paisag|ambient|&|\+|\||\/|\d|\be\b/i.test(n)||!/^[A-ZÀ-Ú][a-zà-ú]{2,}$/.test(p[0])?'[nome]':p[0]}
+function msgAniv(a){return 'Oi, '+primeiroNome(a.nome)+'! Aqui é '+D.eu.nome.split(' ')[0]+', da '+D.loja+(a.faltam<0?'. Seu aniversário foi há poucos dias e eu não quis deixar passar. ':'. Hoje é dia de celebrar você. ')+'Feliz aniversário! Que o novo ano traga saúde, alegria e bons projetos.'}
+function cartaoAniv(a){
+ var ab=aberta===a.id,quando=a.faltam===0?'Hoje':a.faltam===1?'Amanhã':a.faltam>1&&a.faltam<8?'Em '+a.faltam+' dias':'';
+ return el('section',{className:'cartao'},[el('button',{type:'button',className:'topo','aria-expanded':String(ab),onclick:function(){aberta=ab?'':a.id;desenhar()}},[
+  el('span',{},[el('strong',{},a.nome),el('small',{},[a.dia.split('-').reverse().join('/'),quando,a.cidade].filter(String).join(' · '))]),
+  a.parabens||a.presente?el('span',{className:'selo feito'},[a.parabens?'Parabenizado':'',a.presente?'Presente':''].filter(String).join(' + ')):null]),ab?corpoAniv(a):null])}
+function corpoAniv(a){
+ var id='msg-'+a.id,tx=el('textarea',{id:id,rows:5,value:a.id in rascunho?rascunho[a.id]:msgAniv(a),oninput:function(){rascunho[a.id]=this.value}});
+ function pronta(f){if(tx.value.indexOf('[nome]')>=0){avisar('Troque [nome] pelo nome da pessoa antes de enviar.',true);tx.focus();var i=tx.value.indexOf('[nome]');tx.setSelectionRange(i,i+6);return}f()}
+ function marca(tipo,rot,feito){var m=a[tipo];if(m)return el('p',{className:'nota'},[feito+' por '+m.por+' em '+dataHora(m.em)+' ',el('button',{type:'button',style:'margin-left:8px',onclick:function(){chamar('marcarAniversario',[a.id,tipo,false])}},'Desfazer')]);
+  return Math.abs(a.faltam)>31?null:el('button',{type:'button',onclick:function(){chamar('marcarAniversario',[a.id,tipo,true])}},rot)}
+ var zapOk=/^55(?!55)\d{2}9\d{8}$/.test(a.zap),b=[marca('parabens','Marcar parabenizado','Parabenizado'),marca('presente','Marcar presente enviado','Presente enviado')];
+ return el('div',{className:'corpo'},[el('label',{className:'c',htmlFor:id},'Mensagem'),tx,
+  el('div',{className:'botoes'},[el('button',{type:'button',className:'p',onclick:function(){pronta(function(){open('https://wa.me/'+a.zap+'?text='+encodeURIComponent(tx.value),'_blank','noopener')})}},'Abrir no WhatsApp'),
+   a.insta?el('button',{type:'button',onclick:function(){open('https://www.instagram.com/'+encodeURIComponent(a.insta)+'/','_blank','noopener')}},'Abrir no Instagram'):null,
+   el('button',{type:'button',onclick:function(){pronta(function(){copiar(tx.value,'Mensagem copiada')})}},'Copiar mensagem')]),
+  zapOk?null:el('p',{className:'nota'},'Este número parece fixo ou incompleto. Confira antes: '+a.zap),
+  el('p',{className:'nota'},'O WhatsApp abre com a mensagem escrita. Quem envia é você.'),el('div',{className:'botoes'},b.filter(function(x){return x&&x.tagName==='BUTTON'}))].concat(b.filter(function(x){return x&&x.tagName!=='BUTTON'})))}
+
 function telaEquipe(){
  var v=D.tarefas.filter(function(t){return t.arquivada!=='sim'}),n={todas:v.length,nao:0,viu:0,feito:0,atrasada:0};
  function ch(t){var e=estado(t)[0];return e||'nao'}v.forEach(function(t){n[ch(t)]++});
@@ -178,15 +209,16 @@ function telaPessoas(){
   el('button',{type:'button',className:'p',onclick:function(){abrirPessoa(null)}},'Adicionar pessoa'),
   el('div',{style:'margin-top:16px'},D.pessoas.map(function(p){
    var txt='Oi, '+p.nome+'! Este é o seu link para criar a senha do painel de tarefas da '+D.loja+'. Ele é só seu e vale uma vez: '+p.link;
-   return el('section',{className:'cartao',style:'padding:14px 16px'},[el('strong',{},p.nome+(p.ativo?'':' (desativada)')),el('div',{className:'nota'},[p.papel==='gestor'?'Gestor':'Equipe','usuário: '+p.usuario,p.email||'sem e-mail',p.temSenha?'senha criada':'ainda sem senha'].join(' · ')),
+   return el('section',{className:'cartao',style:'padding:14px 16px'},[el('strong',{},p.nome+(p.ativo?'':' (desativada)')),el('div',{className:'nota'},[p.papel==='gestor'?'Gestor':'Equipe','usuário: '+p.usuario,p.email||'sem e-mail',p.temSenha?'senha criada':'ainda sem senha',p.papel!=='gestor'&&p.aniversarios?'vê aniversários':''].filter(String).join(' · ')),
     el('div',{className:'botoes'},[p.ativo&&!p.temSenha?el('button',{type:'button',onclick:function(){copiar(p.link,'Link copiado')}},'Copiar link'):null,
      p.ativo&&!p.temSenha&&p.id!==D.eu.id?el('button',{type:'button',onclick:function(){open('https://wa.me/?text='+encodeURIComponent(txt),'_blank','noopener')}},'Enviar no WhatsApp'):null,
      el('button',{type:'button',onclick:function(){abrirPessoa(p)}},'Editar')])])}))])}
 function abrirPessoa(p){var no=null;form=function(){return no||(no=formPessoa(p))};desenhar();scrollTo(0,0)}
 function formPessoa(p){var ed=!!p;p=p||{papel:'equipe',ativo:true};var eu=p.id===D.eu.id;
- return el('form',{onsubmit:function(e){e.preventDefault();chamar('salvarPessoa',[{id:p.id||'',nome:$('nome').value,email:$('email').value,papel:$('gestor').checked?'gestor':'equipe',ativo:$('ativo').checked}],function(){form=null;avisar('Pessoa salva')})}},[
+ return el('form',{onsubmit:function(e){e.preventDefault();chamar('salvarPessoa',[{id:p.id||'',nome:$('nome').value,email:$('email').value,papel:$('gestor').checked?'gestor':'equipe',ativo:$('ativo').checked,aniversarios:$('aniver').checked}],function(){form=null;avisar('Pessoa salva')})}},[
   el('h2',{},ed?'Editar pessoa':'Adicionar pessoa'),campo('nome','Nome','text',p.nome),campo('email','E-mail (opcional)','email',p.email,'Com e-mail, a pessoa recebe um aviso a cada tarefa nova.'),
   el('label',{className:'marca'},[el('input',{type:'checkbox',id:'gestor',checked:p.papel==='gestor',disabled:eu}),'Gestor: cria tarefas e vê as de todos']),
+  el('label',{className:'marca'},[el('input',{type:'checkbox',id:'aniver',checked:!!p.aniversarios}),'Vê a aba Aniversários (gestor sempre vê)']),
   el('label',{className:'marca',hidden:!ed},[el('input',{type:'checkbox',id:'ativo',checked:p.ativo,disabled:eu}),'Acesso ativo']),
   el('div',{className:'botoes'},[el('button',{type:'submit',className:'p'},'Salvar pessoa'),el('button',{type:'button',onclick:function(){form=null;desenhar()}},'Cancelar'),
    ed&&!eu?el('button',{type:'button',onclick:function(){if(!this.dataset.certeza){this.dataset.certeza='1';this.textContent='A senha atual para de funcionar. Continuar?';return}chamar('trocarLink',[p.id],function(){form=null;aba='pessoas';avisar('Pronto. Mande o link novo para a pessoa.')})}},'Pedir senha nova'):null])])}
