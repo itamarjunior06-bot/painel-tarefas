@@ -281,7 +281,10 @@ function nomeCliente(c){var p=c.trim().split(/\s+/),t=norma(p[0]).replace(/\.$/,
  if(p.some(function(x){return/^(familia|fam|casal|condominio|cond|construtora|escritorio|studio|estudio|arquitetura|engenharia|interiores|loja|empresa|residencia|casa|projeto|obra|cliente|ltda|me|eireli|sa)$/.test(norma(x).replace(/[.\/]/g,''))}))return'';
  if(/^(dona|seu|sr|sra|srta|dr|dra)$/.test(t))return p[1]?mai(p[0])+' '+mai(p[1]):'';
  return/^[a-z][a-z'-]+$/.test(t)?mai(p[0]):''}
-function msgOrc(o){var n=nomeCliente(o.cliente),q=n?'Oi, '+n+'!':'Oi!';
+function saudacao(){var h=new Date().getHours();return h<5||h>=18?'Boa noite':h<12?'Bom dia':'Boa tarde'}
+// Mensagem aberta há tempo: a saudação acompanha a hora do envio.
+function naHora(t){return t.replace(/^(Bom dia|Boa tarde|Boa noite)(?=[,!])/,saudacao())}
+function msgOrc(o){var n=nomeCliente(o.cliente),q=saudacao()+(n?', '+n:'')+'! Tudo bem?';
  return q+' Aqui é '+o.vendedor.split(' ')[0]+', da '+D.loja+'. '+(o.vence<D.hoje?'A proposta do seu projeto venceu em '+data(o.vence)+'. Quer que eu confirme os valores para você?':(o.notas.length?'A proposta do seu projeto vale até '+data(o.vence)+'. ':'Conseguiu ver a proposta do seu projeto? ')+'Se quiser ajustar algum item, é só me falar.')}
 function cartaoOrc(o){var ab=aberta===o.id,g=D.eu.gestor,s=seloOrc(o);
  function comCuidado(f){return function(e){if(sujo&&!certeza(e.currentTarget,'Descartar o que não foi salvo?'))return;f()}}
@@ -297,7 +300,7 @@ function contatoOrc(o){
   sit=el('select',{id:'sit-'+o.id,style:'padding-left:8px;padding-right:2px',onchange:function(){px.hidden=/aprovado|perdido/.test(sit.value)}},Object.keys(SIT).map(function(x){return el('option',{value:x,selected:x===o.situacao},SIT[x])}));
  if(zap.length<12)zap='55'+zap;px.querySelector('input').min=D.hoje;px.hidden=!aberto(o);nota.querySelector('textarea').maxLength=500;
  return el('div',{},[aberto(o)?el('details',{},[el('summary',{},'Margem para negociar'),el('p',{},['À vista, você pode dar até 5% de desconto e chegar a ',el('b',{},comDesconto(Math.round(o.total*100))),'.']),el('p',{className:'nota'},'Se combinar o desconto, abra o orçamento, marque "Desconto combinado" e envie a proposta de novo.')]):null,
-  aberto(o)?el('div',{},[el('label',{className:'c',htmlFor:tx.id},'Mensagem para '+o.telefone),tx,el('div',{className:'botoes'},[el('button',{type:'button',className:'p',onclick:function(){open('https://wa.me/'+zap+'?text='+encodeURIComponent(tx.value),'_blank','noopener')}},'Abrir no WhatsApp'),el('button',{type:'button',onclick:function(){copiar(tx.value,'Mensagem copiada')}},'Copiar mensagem')])]):null,
+  aberto(o)?el('div',{},[el('label',{className:'c',htmlFor:tx.id},'Mensagem para '+o.telefone),tx,el('div',{className:'botoes'},[el('button',{type:'button',className:'p',onclick:function(){open('https://wa.me/'+zap+'?text='+encodeURIComponent(naHora(tx.value)),'_blank','noopener')}},'Abrir no WhatsApp'),el('button',{type:'button',onclick:function(){copiar(naHora(tx.value),'Mensagem copiada')}},'Copiar mensagem')])]):null,
   el('form',{onsubmit:function(e){e.preventDefault();chamar('acompanharOrcamento',[o.id,{situacao:sit.value,texto:nota.querySelector('textarea').value,proximo:px.hidden?'':px.querySelector('input').value}],function(){aberta=''})}},[
    el('h2',{},'Registrar contato'),el('div',{className:'dois'},[el('div',{},[el('label',{className:'c',htmlFor:sit.id},'Situação'),sit]),px]),nota,el('div',{className:'botoes'},el('button',{type:'submit'},'Salvar contato'))]),
   o.notas.length?el('div',{},[el('h2',{},'Histórico')].concat(o.notas.map(function(n){return el('div',{className:'texto msg'},[el('div',{className:'nota'},dataHora(n.em)+' · '+n.por+' · '+SIT[n.s]),n.t||'Contato feito.'])}))):null])}
