@@ -116,7 +116,7 @@ function link(u){return /^https?:\/\//.test(u)}
 function agora(t){return t.pessoa===D.eu.id&&t.arquivada!=='sim'&&!t.feitoEm&&((t.prazo&&t.prazo<D.hoje)||!t.inicio||t.inicio<=D.hoje)}
 function tem(a){return D.eu.abas.indexOf(a)>=0}
 function avisos(){return{minhas:tem('tarefas')?D.tarefas.filter(agora).length:0,aniv:(D.aniversarios||[]).filter(function(a){return a.faltam<=0&&a.faltam>-8&&!a.parabens}).length,
- orc:D.eu.gestor?(D.orcamentos||[]).filter(function(o){return o.abaixo&&!o.visto&&!o.meu&&!o.arquivado}).length:0}}
+ orc:(D.orcamentos||[]).filter(function(o){return o.meu?falarHoje(o):D.eu.gestor&&o.abaixo&&!o.visto&&!o.arquivado}).length}}
 // Busca novidades sem atrapalhar: com algo aberto ou sendo escrito, muda só as bolinhas.
 function espiar(){if(!D||!K||ocupado||document.hidden)return;var antes=D;
  google.script.run.withSuccessHandler(function(r){if(D!==antes||ocupado)return;D=r;var f=document.activeElement;if(form||aberta||aba==='orc'&&vista!=='lista'||f&&f.closest('#tela')){pintar();return}desenhar()}).withFailureHandler(function(){}).carregar(K)}
@@ -230,12 +230,13 @@ function norma(t){return String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'
 function real(v){return 'R$\u00a0'+(Number(v)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}
 function dinheiro(t){t=String(t).replace(/R\$|\s/g,'');if(t.indexOf(',')>=0)t=t.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'');return /^\d+(\.\d+)?$/.test(t)?Math.round(t*100)/100:0}
 function centavos(o){return o.itens.reduce(function(s,i){return s+Math.round(i.valor*100)*i.qtd},0)}
+function comDesconto(c){return real(Math.round(c*.95)/100)}
 function fotoDe(p,n){return 'fotos/'+p.a+'-'+n+'.jpg'}
 function certeza(b,txt){if(b.dataset.certeza)return true;b.dataset.certeza='1';b.textContent=txt;return false}
 function comCatalogo(f){if(CAT)return f();pedir('catalogo',[K],function(r){CAT=r.produtos;PRECO=r.precos;CAT.forEach(function(p){IDX[p.k]=p;p.b=norma([p.n,p.c.join(' '),p.m,p.g].join(' '))});f()})}
-function novoOrc(){return{id:'',dono:D.eu.id,cliente:'',telefone:'',arquiteto:'',cidade:'',data:D.hoje,validade:5,vendedor:D.eu.nome,whatsapp:'(22) 98877-1049',entrega:'',ambiente:'',uso:'',fase:'',prioridade:'',itens:[]}}
+function novoOrc(){return{id:'',dono:D.eu.id,cliente:'',telefone:'',arquiteto:'',cidade:'',data:D.hoje,validade:5,vendedor:D.eu.nome,whatsapp:'(22) 98877-1049',entrega:'',ambiente:'',uso:'',fase:'',prioridade:'',vista5:false,itens:[]}}
 function ir(v){vista=v;desenhar();scrollTo(0,0)}
-function abrirOrc(id,v,copia){pedir('abrirOrcamento',[K,id],function(r){D=r.painel;comCatalogo(function(){ORC=r.dados;ORC.id=copia?'':r.id;ORC.dono=D.eu.id;if(copia){ORC.data=D.hoje;ORC.cliente=ORC.telefone=''}sujo=!!copia;ir(v)})})}
+function abrirOrc(id,v,copia){pedir('abrirOrcamento',[K,id],function(r){D=r.painel;comCatalogo(function(){ORC=r.dados;ORC.id=copia?'':r.id;ORC.dono=D.eu.id;if(copia){ORC.data=D.hoje;ORC.cliente=ORC.telefone='';ORC.vista5=false}sujo=!!copia;ir(v)})})}
 
 function codigosDe(i){var p=IDX[i.k],c=p.c;if(i.codigo)return[i.codigo];if(p.e&&i.tensao){var r=new RegExp('-'+(/127/.test(i.tensao)?1:2)+'[A-Z]{3}$'),f=c.filter(function(x){return r.test(x)});if(f.length)return f}return c}
 function tabelaDe(i){var v=codigosDe(i).map(function(c){return PRECO[c]||0});return v.every(function(x){return x===v[0]})?v[0]:0}
@@ -261,13 +262,39 @@ function telaListaOrc(){var g=D.eu.gestor,l=D.orcamentos.filter(function(o){retu
  return el('div',{},[el('div',{className:'botoes'},[el('button',{type:'button',className:'p',onclick:novo},'Novo orçamento'),g?el('button',{type:'button',onclick:function(){comCatalogo(function(){ir('precos')})}},'Tabela de preços'):null,
    g?el('button',{type:'button',onclick:function(){verArq=!verArq;desenhar()}},verArq?'Ver os atuais':'Ver arquivados'):null]),
   sujo&&ORC?el('div',{className:'alerta'},['Há um orçamento que não foi salvo'+(ORC.cliente?': '+ORC.cliente:'')+'. ',el('button',{type:'button',onclick:function(){comCatalogo(function(){ir('editor')})}},'Continuar')]):null,
-  el('h2',{},(g&&verArq?'Arquivados':'Orçamentos salvos')+' ('+l.length+')'),
-  el('div',{},l.length?l.map(function(o){var ab=aberta===o.id;return el('section',{className:'cartao'},[el('button',{type:'button',className:'topo','aria-expanded':String(ab),onclick:function(){aberta=ab?'':o.id;desenhar()}},[
-    el('span',{},[el('strong',{},o.cliente),el('small',{},[real(o.total),o.fechado?'':'Rascunho',o.telefone,dataHora(o.mudadoEm),g?o.por:''].filter(String).join(' · '))]),o.abaixo?el('span',{className:'selo '+(g&&!o.visto?'nova':'viu')},'Abaixo da tabela'):null]),
-   ab?el('div',{className:'corpo'},el('div',{className:'botoes'},[el('button',{type:'button',className:'p',onclick:function(e){if(sujo&&!certeza(e.currentTarget,'Descartar o que não foi salvo?'))return;abrirOrc(o.id,'editor')}},'Abrir'),
-    o.fechado?el('button',{type:'button',onclick:function(e){if(sujo&&!certeza(e.currentTarget,'Descartar o que não foi salvo?'))return;abrirOrc(o.id,'previa')}},'Ver a proposta'):null,
-    el('button',{type:'button',onclick:function(e){if(sujo&&!certeza(e.currentTarget,'Descartar o que não foi salvo?'))return;abrirOrc(o.id,'editor',true)}},'Copiar para outro cliente'),
-    el('button',{type:'button',onclick:function(){chamar('arquivarOrcamento',[o.id,!o.arquivado],function(){aberta=''})}},o.arquivado?'Tirar do arquivo':'Arquivar')])):null])}):el('p',{className:'vazio'},g&&verArq?'Nada arquivado.':'Nenhum orçamento ainda.'))])}
+  g&&verArq?lista('Arquivados',l,true):el('div',{},[resumoOrc(l),
+   lista('Falar com o cliente',l.filter(falarHoje)),lista('Em andamento',l.filter(function(o){return aberto(o)&&!falarHoje(o)}),true),lista('Rascunhos',l.filter(function(o){return !o.fechado})),
+   guardados('Aprovados',l.filter(function(o){return o.fechado&&o.situacao==='aprovado'})),guardados('Perdidos',l.filter(function(o){return o.fechado&&o.situacao==='perdido'}))])])
+ function lista(tit,v,sempre){return v.length||sempre?el('div',{},[el('h2',{},tit+' ('+v.length+')'),v.length?el('div',{},v.map(cartaoOrc)):el('p',{className:'nota'},'Nada aqui por enquanto.')]):null}
+ function guardados(tit,v){return v.length?el('details',{open:v.some(function(o){return o.id===aberta})},[el('summary',{},tit+' ('+v.length+')')].concat(v.map(cartaoOrc))):null}}
+
+// ---------- acompanhamento ----------
+var SIT={enviado:'Enviado',conversa:'Em conversa',aprovado:'Aprovado',perdido:'Perdido'};
+function aberto(o){return o.fechado&&!o.arquivado&&(o.situacao==='enviado'||o.situacao==='conversa')}
+function falarHoje(o){return aberto(o)&&!!o.proximo&&o.proximo<=D.hoje}
+function resumoOrc(l){function soma(f){var v=l.filter(f);return v.length+' · '+real(v.reduce(function(s,o){return s+o.total},0))}
+ return el('div',{className:'resumo',style:'margin-top:18px'},[['Em aberto',aberto],['Aprovados',function(o){return o.fechado&&o.situacao==='aprovado'}],['Perdidos',function(o){return o.fechado&&o.situacao==='perdido'}]].map(function(x){return el('span',{},[x[0]+': ',el('b',{},soma(x[1]))])}))}
+function seloOrc(o){if(!o.fechado)return['','Rascunho'];if(falarHoje(o))return o.proximo<D.hoje?['atrasada','Contato atrasado']:['nova','Falar hoje'];if(aberto(o)&&o.vence<D.hoje)return['atrasada','Vencida'];return[o.situacao==='aprovado'?'feito':o.situacao==='conversa'?'viu':'',SIT[o.situacao]]}
+function msgOrc(o){var n=/^(fam|dona|sr|dr|casal|cond)/i.test(o.cliente)?'':primeiroNome(o.cliente),q=n&&n!=='[nome]'?'Oi, '+n+'!':'Oi!';
+ return q+' Aqui é '+o.vendedor.split(' ')[0]+', da '+D.loja+'. '+(o.vence<D.hoje?'A proposta do seu projeto venceu em '+data(o.vence)+'. Quer que eu confirme os valores para você?':(o.notas.length?'A proposta do seu projeto vale até '+data(o.vence)+'. ':'Conseguiu ver a proposta do seu projeto? ')+'Se quiser ajustar algum item, é só me falar.')}
+function cartaoOrc(o){var ab=aberta===o.id,g=D.eu.gestor,s=seloOrc(o);
+ function comCuidado(f){return function(e){if(sujo&&!certeza(e.currentTarget,'Descartar o que não foi salvo?'))return;f()}}
+ return el('section',{className:'cartao'},[el('button',{type:'button',className:'topo','aria-expanded':String(ab),onclick:function(){aberta=ab?'':o.id;desenhar()}},[
+   el('span',{},[el('strong',{},o.cliente),el('small',{},[real(o.total),aberto(o)&&o.proximo?'Contato em '+data(o.proximo):'',aberto(o)?'Vale até '+data(o.vence):'',g?o.por:'',o.abaixo?'Abaixo da tabela'+(g&&!o.visto&&!o.meu?' (novo)':''):''].filter(String).join(' · '))]),el('span',{className:'selo '+s[0]},s[1])]),
+  ab?el('div',{className:'corpo'},[el('div',{className:'botoes'},[el('button',{type:'button',className:o.fechado?'':'p',onclick:comCuidado(function(){abrirOrc(o.id,'editor')})},'Abrir'),
+    o.fechado?el('button',{type:'button',onclick:comCuidado(function(){abrirOrc(o.id,'previa')})},'Ver a proposta'):null,
+    el('button',{type:'button',onclick:comCuidado(function(){abrirOrc(o.id,'editor',true)})},'Copiar para outro cliente'),
+    el('button',{type:'button',onclick:function(){chamar('arquivarOrcamento',[o.id,!o.arquivado],function(){aberta=''})}},o.arquivado?'Tirar do arquivo':'Arquivar')]),
+   o.fechado&&!o.arquivado?contatoOrc(o):null]):null])}
+function contatoOrc(o){
+ var zap=o.telefone.replace(/\D/g,''),tx=el('textarea',{id:'zap-'+o.id,rows:4,value:msgOrc(o)}),nota=campo('nota-'+o.id,'O que o cliente disse (opcional)','textarea',''),px=campo('prox-'+o.id,'Próximo contato','date','','Em branco, o painel lembra na véspera de vencer. Se a véspera já passou, não há novo lembrete.'),
+  sit=el('select',{id:'sit-'+o.id,style:'padding-left:8px;padding-right:2px',onchange:function(){px.hidden=/aprovado|perdido/.test(sit.value)}},Object.keys(SIT).map(function(x){return el('option',{value:x,selected:x===o.situacao},SIT[x])}));
+ if(zap.length<12)zap='55'+zap;px.querySelector('input').min=D.hoje;px.hidden=!aberto(o);nota.querySelector('textarea').maxLength=500;
+ return el('div',{},[aberto(o)?el('details',{},[el('summary',{},'Margem para negociar'),el('p',{},['À vista, você pode dar até 5% de desconto e chegar a ',el('b',{},comDesconto(Math.round(o.total*100))),'.']),el('p',{className:'nota'},'Se combinar o desconto, abra o orçamento, marque "Desconto combinado" e envie a proposta de novo.')]):null,
+  aberto(o)?el('div',{},[el('label',{className:'c',htmlFor:tx.id},'Mensagem para '+o.telefone),tx,el('div',{className:'botoes'},[el('button',{type:'button',className:'p',onclick:function(){open('https://wa.me/'+zap+'?text='+encodeURIComponent(tx.value),'_blank','noopener')}},'Abrir no WhatsApp'),el('button',{type:'button',onclick:function(){copiar(tx.value,'Mensagem copiada')}},'Copiar mensagem')])]):null,
+  el('form',{onsubmit:function(e){e.preventDefault();chamar('acompanharOrcamento',[o.id,{situacao:sit.value,texto:nota.querySelector('textarea').value,proximo:px.hidden?'':px.querySelector('input').value}],function(){aberta=''})}},[
+   el('h2',{},'Registrar contato'),el('div',{className:'dois'},[el('div',{},[el('label',{className:'c',htmlFor:sit.id},'Situação'),sit]),px]),nota,el('div',{className:'botoes'},el('button',{type:'submit'},'Salvar contato'))]),
+  o.notas.length?el('div',{},[el('h2',{},'Histórico')].concat(o.notas.map(function(n){return el('div',{className:'texto msg'},[el('div',{className:'nota'},dataHora(n.em)+' · '+n.por+' · '+SIT[n.s]),n.t||'Contato feito.'])}))):null])}
 
 function telaPrecos(){var n=Object.keys(PRECO).length,t=0;CAT.forEach(function(p){t+=p.c.length});
  return el('form',{onsubmit:function(e){e.preventDefault();pedir('salvarPrecos',[K,$('colar').value],function(r){PRECO=r.precos;desenhar();
@@ -280,18 +307,28 @@ function telaEditor(){
  function cp(id,rot,tipo,dica,ph){var c=campo('o-'+id,rot,tipo||'text',ORC[id],dica),i=c.querySelector('input');if(ph)i.placeholder=ph;i.oninput=function(){ORC[id]=i.value;sujo=true};return c}
  var res=el('div',{id:'achados'}),bus=campo('busca','Buscar por nome ou código','text',''),ib=bus.querySelector('input');ib.placeholder='Ex.: cooktop luce 90';ib.autocomplete='off';
  ib.onkeydown=function(e){if(e.key==='Enter')e.preventDefault()};
- ib.oninput=function(){var q=norma(ib.value).split(/\s+/).filter(String);if(q.join('').length<2)return res.replaceChildren();
-  var a=CAT.filter(function(p){return q.every(function(x){return p.b.indexOf(x)>=0})});
-  res.replaceChildren.apply(res,a.slice(0,10).map(function(p){return el('button',{type:'button',className:'achado',onclick:function(){var i={k:p.k,valor:0,qtd:1,tensao:'',codigo:'',porque:'',foto:1};sugerir(i);ORC.itens.push(i);sujo=true;desenhar();var v=$('v'+(ORC.itens.length-1));v.focus();v.scrollIntoView({block:'center'})}},
-   [el('img',{src:fotoDe(p,1),alt:'',loading:'lazy'}),el('span',{},[el('strong',{},p.n),el('small',{},[p.m,p.c.join(', '),p.d].filter(String).join(' · '))])])}).concat(a.length>10?el('p',{className:'nota'},'Mais '+(a.length-10)+' produtos. Escreva mais uma palavra.'):a.length?[]:el('p',{className:'nota'},'Nenhum produto encontrado.')))};
+ var fm=el('select',{id:'f-marca',onchange:function(){achar()}}),fc=el('select',{id:'f-cat',onchange:function(){achar()}});
+ function grupo(p){return p.g.split(' > ').pop()}
+ function opcoes(s,todas,val,l){var n={},at=s.value;l.forEach(function(p){n[val(p)]=(n[val(p)]||0)+1});if(at&&!n[at])n[at]=0;
+  s.replaceChildren.apply(s,[el('option',{value:''},todas)].concat(Object.keys(n).sort(function(a,b){return a.localeCompare(b,'pt-BR')}).map(function(x){return el('option',{value:x},x+' ('+n[x]+')')})));s.value=at}
+ function achar(todos){var q=norma(ib.value).split(/\s+/).filter(String),m=fm.value,g=fc.value;
+  opcoes(fm,'Todas as marcas',function(p){return p.m},CAT.filter(function(p){return !g||grupo(p)===g}));opcoes(fc,'Todas as categorias',grupo,CAT.filter(function(p){return !m||p.m===m}));
+  if(q.join('').length<2){q=[];if(!m&&!g)return res.replaceChildren()}
+  var a=CAT.filter(function(p){return(!m||p.m===m)&&(!g||grupo(p)===g)&&q.every(function(x){return p.b.indexOf(x)>=0})});
+  res.replaceChildren.apply(res,a.slice(0,todos===true?a.length:10).map(function(p){return el('button',{type:'button',className:'achado',onclick:function(){var i={k:p.k,valor:0,qtd:1,tensao:'',codigo:'',porque:'',foto:1};sugerir(i);ORC.itens.push(i);sujo=true;desenhar();var v=$('v'+(ORC.itens.length-1));v.focus();v.scrollIntoView({block:'center'})}},
+   [el('img',{src:fotoDe(p,1),alt:'',loading:'lazy'}),el('span',{},[el('strong',{},p.n),el('small',{},[p.m,p.c.join(', '),p.d].filter(String).join(' · '))])])}).concat(a.length>10&&todos!==true?el('div',{className:'botoes'},el('button',{type:'button',onclick:function(){achar(true)}},'Ver todos os '+a.length+' produtos')):a.length?[]:el('p',{className:'nota'},'Nenhum produto encontrado. Mude a marca, a categoria ou a busca.')))}
+ ib.oninput=function(){achar()};achar();
+ var filtros=el('div',{className:'dois'},[el('div',{},[el('label',{className:'c',htmlFor:'f-marca'},'Marca'),fm]),el('div',{},[el('label',{className:'c',htmlFor:'f-cat'},'Categoria'),fc])]);
  var f=el('form',{onsubmit:function(e){e.preventDefault();var x=falta();if(x)return avisar(x,true);salvarOrc(function(){vista='previa';scrollTo(0,0)},true)}},[
   el('h2',{},ORC.id?'Editar orçamento':'Novo orçamento'),el('div',{className:'dois'},[cp('cliente','Cliente'),cp('telefone','Telefone do cliente','tel','Com DDD. Não sai na proposta.'),cp('vendedor','Vendedor'),cp('arquiteto','Arquiteto(a), opcional'),cp('cidade','Cidade, opcional'),cp('data','Data','date'),cp('validade','Validade em dias','number')]),
   el('details',{open:!!(ORC.ambiente||ORC.uso||ORC.fase||ORC.prioridade)},[el('summary',{},'Projeto do cliente (opcional)'),el('div',{className:'dois'},[cp('ambiente','Ambiente','text','','Cozinha com ilha'),cp('uso','Uso'),cp('fase','Fase da obra'),cp('prioridade','Prioridade')])]),
   el('details',{open:!!ORC.entrega},[el('summary',{},'WhatsApp da loja e entrega'),el('div',{className:'dois'},[cp('whatsapp','WhatsApp da loja'),cp('entrega','Texto de entrega','text','','Já incluída no valor, até 200 km de Nova Friburgo.')])]),
-  el('h2',{},'Produtos ('+ORC.itens.length+')'),el('div',{},ORC.itens.map(itemOrc)),bus,res,
-  el('div',{className:'total'},[el('p',{},['No cartão, 10x sem juros ',el('b',{id:'t10'})]),el('p',{},['À vista, com 5% de desconto ',el('b',{id:'tv'})]),el('p',{className:'grande'},['Investimento total ',el('b',{id:'tt'})])]),
+  el('h2',{},'Produtos ('+ORC.itens.length+')'),el('div',{},ORC.itens.map(itemOrc)),el('h2',{},'Adicionar produto'),filtros,bus,res,
+  el('div',{className:'total'},[el('p',{},['No cartão, 10x sem juros ',el('b',{id:'t10'})]),el('p',{className:'grande'},['Investimento total ',el('b',{id:'tt'})])]),
+  el('details',{open:!!ORC.vista5},[el('summary',{},'Margem para negociar'),el('p',{},['À vista, você pode dar até 5% de desconto e chegar a ',el('b',{id:'tv'}),'.']),el('p',{className:'nota'},'O cliente não vê este desconto na proposta. Só marque abaixo depois de combinar com o cliente.'),
+   el('label',{className:'marca'},[el('input',{type:'checkbox',id:'vista5',checked:!!ORC.vista5,onchange:function(e){ORC.vista5=e.target.checked;sujo=true}}),el('span',{},'Desconto combinado: mostrar os 5% à vista na proposta')])]),
   el('div',{className:'botoes'},[el('button',{type:'submit',className:'p'},'Salvar e ver a proposta'),el('button',{type:'button',onclick:function(){if(!ORC.cliente.trim())return avisar('Escreva o nome do cliente para salvar.',true);salvarOrc(function(){avisar('Rascunho salvo')})}},'Salvar rascunho'),el('button',{type:'button',onclick:function(){ir('lista')}},'Voltar')])]);
- f.contas=function(){var c=centavos(ORC);f.querySelector('#tt').textContent=real(c/100);f.querySelector('#t10').textContent=real(Math.round(c/10)/100);f.querySelector('#tv').textContent=real(Math.round(c*.95)/100)};
+ f.contas=function(){var c=centavos(ORC);f.querySelector('#tt').textContent=real(c/100);f.querySelector('#t10').textContent=real(Math.round(c/10)/100);f.querySelector('#tv').textContent=comDesconto(c)};
  f.id='editor';f.contas();return f}
 function itemOrc(i,n){
  var p=IDX[i.k],cx=el('section',{className:'cartao item'}),av=el('div'),cods=codigosDe({k:i.k,tensao:i.tensao});
@@ -334,7 +371,7 @@ function paginas(o){
   el('tbody',{},[cab].concat(lin).map(function(l,z){return el('tr',{style:'height:'+(z?alt:22)+'pt'},l.map(function(c,k){return el(z?'td':'th',{style:'border-bottom:.75pt solid '+LINHA+';padding:3pt 6pt;vertical-align:middle;overflow-wrap:anywhere;text-align:'+ali[k]+(z?'':';font-size:10pt;color:'+BRONZE)},c)}))}))])}
  var A='ambientes/',dt=o.data.split('-').map(Number),val=Math.max(1,Math.floor(o.validade)||5),fim=new Date(Date.UTC(dt[0],dt[1]-1,dt[2]+val)).toISOString().slice(0,10);
  function br(d){return d.split('-').reverse().join('/')}
- var ate=br(fim),dias=val+(val===1?' dia':' dias'),c=centavos(o),tot=real(c/100),x10=real(Math.round(c/10)/100),avista=real(Math.round(c*.95)/100),ent=o.entrega||'Já incluída no valor, até 200 km de Nova Friburgo.',s,k;
+ var ate=br(fim),dias=val+(val===1?' dia':' dias'),c=centavos(o),tot=real(c/100),x10=real(Math.round(c/10)/100),avista=o.vista5?comDesconto(c):'',ent=o.entrega||'Já incluída no valor, até 200 km de Nova Friburgo.',s,k;
  var it=o.itens.map(function(i){var p=IDX[i.k],t=tensaoDe(i);return{i:i,p:p,n:un(p.n),cod:codigosDe(i).join(', '),t:un(t),res:!t?'a confirmar':/\d/.test(t)?un(t):'sem tensão indicada',tot:real(Math.round(i.valor*100)*i.qtd/100)}});
 
  s=pg(true);s.append(I(A+'cozinha-escura-larga.jpg',0,0,960,540,'100% 50%'),I('logo-clara.png',60,64,210,0,'','Casa Nobre Conceito'),X(60,250,430,[B('PROPOSTA DE PROJETO',12,BRONZECL),B(o.cliente,34,'#fff',{g:1,m:6}),o.arquiteto?B('Projeto de '+o.arquiteto,16,TXTCL,{m:8}):null],200),X(60,462,400,B('Projetos únicos merecem uma experiência à altura.',14,TXTCL)));
@@ -363,10 +400,10 @@ function paginas(o){
  var pags=Math.ceil(it.length/5);
  for(k=0;k<pags;k++){s=pg(false,'Investimento',pags>1?'A sua seleção ('+(k+1)+' de '+pags+')':'A sua seleção');
   s.append(X(52,156,856,tab(['','EQUIPAMENTO','MEDIDAS','QTD.','UNITÁRIO','TOTAL'],[70,336,170,50,115,115],['left','left','left','center','right','right'],it.slice(k*5,k*5+5).map(function(x){return[el('img',{src:fotoDe(x.p,x.i.foto),alt:'',style:'display:block;width:56pt;height:40pt;object-fit:contain'}),[x.n,el('div',{style:'font-size:10pt;color:'+TXT},x.p.m+' · '+x.cod)],un(x.p.d),String(x.i.qtd),real(x.i.valor),x.tot]}),12,46),k===pags-1?274:350));
-  if(k===pags-1)s.append(X(52,443,440,[B('No cartão: 10 x '+x10+' sem juros',14,PRETO),B('À vista, com 5% de desconto: '+avista,14,PRETO,{m:4})]),X(520,449,160,B('INVESTIMENTO TOTAL',11,BRONZE,{b:1})),X(680,437,228,B(tot,25,PRETO,{g:1,d:1})))}
+  if(k===pags-1)s.append(X(52,443,440,[B('No cartão: 10 x '+x10+' sem juros',14,PRETO),avista?B('À vista, com 5% de desconto: '+avista,14,PRETO,{m:4}):null]),X(520,449,160,B('INVESTIMENTO TOTAL',11,BRONZE,{b:1})),X(680,437,228,B(tot,25,PRETO,{g:1,d:1})))}
 
  s=pg(false,'Condições','Tudo combinado, com clareza.',800);
- [['Pagamento','Até 10 vezes sem juros no cartão ou à vista com 5% de desconto.'],['Prazo','De 20 a 30 dias úteis após a aprovação. Os produtos são pedidos sob encomenda.'],['Entrega',ent],['Instalação','Não faz parte desta proposta. Deve ser feita por um profissional qualificado.'],['Garantia','Conforme o fabricante de cada equipamento.'],['Validade',dias+', até '+ate+'. Depois disso, os valores precisam ser confirmados.']].forEach(function(x,k){var px=52+k%2*440,y=195+Math.floor(k/2)*98;s.append(X(px,y,400,[B(x[0].toUpperCase(),11,BRONZE,{b:1}),B(x[1],15,PRETO,{m:4})],74),R(px,y+78,416,.75,LINHA))});
+ [['Pagamento','Até 10 vezes sem juros no cartão ou à vista'+(avista?' com 5% de desconto.':'.')],['Prazo','De 20 a 30 dias úteis após a aprovação. Os produtos são pedidos sob encomenda.'],['Entrega',ent],['Instalação','Não faz parte desta proposta. Deve ser feita por um profissional qualificado.'],['Garantia','Conforme o fabricante de cada equipamento.'],['Validade',dias+', até '+ate+'. Depois disso, os valores precisam ser confirmados.']].forEach(function(x,k){var px=52+k%2*440,y=195+Math.floor(k/2)*98;s.append(X(px,y,400,[B(x[0].toUpperCase(),11,BRONZE,{b:1}),B(x[1],15,PRETO,{m:4})],74),R(px,y+78,416,.75,LINHA))});
 
  for(k=0;k<pags;k++){s=pg(true,'Antes da obra','Cada detalhe importa.',800);s.append(X(52,178,856,it.slice(k*5,k*5+5).map(function(x){return el('div',{style:'display:flex;gap:18pt;margin-bottom:14pt'},[el('div',{style:'flex:0 0 330pt'},B(x.n,14,BRONZECL,{b:1})),el('div',{style:'flex:1;min-width:0'},B((mai(un(x.p.p))+' Tensão: '+x.res+'.').trim(),14,TXTCL))])}),268),X(52,458,800,B('Confirme os pontos e a tensão com o eletricista. Marcenaria e bancada só devem ser cortadas depois de receber o gabarito.',14,'#fff')))}
 
@@ -377,7 +414,7 @@ function paginas(o){
   s=pg(false,'Resumo e aprovação',ult?'Resumo da proposta':'Resumo da proposta (continua)',800);
   s.append(X(52,148,856,tab(['EQUIPAMENTO','CÓDIGO','TENSÃO','QTD.','TOTAL'],[340,206,120,50,140],['left','left','left','center','right'],lote.map(function(x){return[x.n,x.cod,x.res,String(x.i.qtd),x.tot]}),11,22),ult?182:360));
   if(!ult)continue;
-  s.append(X(58,338,460,[rot('Forma de pagamento'),quad('Cartão, até 10 x '+x10+' sem juros',3),quad('À vista, com 5% de desconto: '+avista,3)]),X(514,356,160,B('INVESTIMENTO TOTAL',11,BRONZE,{b:1})),X(674,344,228,B(tot,25,PRETO,{g:1,d:1})),
+  s.append(X(58,338,460,[rot('Forma de pagamento'),quad('Cartão, até 10 x '+x10+' sem juros',3),quad(avista?'À vista, com 5% de desconto: '+avista:'À vista',3)]),X(514,356,160,B('INVESTIMENTO TOTAL',11,BRONZE,{b:1})),X(674,344,228,B(tot,25,PRETO,{g:1,d:1})),
    X(58,402,844,B('Prazo: de 20 a 30 dias úteis após a aprovação. Entrega: '+(ent[0].toLowerCase()+ent.slice(1)).replace(/\.$/,'')+'. Instalação: não faz parte desta proposta. Garantia: conforme o fabricante. Proposta válida até '+ate+'.',11,TXT),36));
   [[o.cliente,'Cliente, de acordo com esta proposta'],[o.vendedor,'Vendedor · Casa Nobre Conceito'],['Local e data','']].forEach(function(x,k){var px=58+k*288;s.append(R(px,474,268,.75,PRETO),X(px,479,268,[B(x[0],13,PRETO,{b:1}),x[1]?B(x[1],11,TXT,{m:1}):null],46))})}
  return L}
