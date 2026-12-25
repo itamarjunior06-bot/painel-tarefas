@@ -121,7 +121,7 @@ function avisos(){return{minhas:tem('tarefas')?D.tarefas.filter(agora).length:0,
 function espiar(){if(!D||!K||ocupado||document.hidden)return;var antes=D;
  google.script.run.withSuccessHandler(function(r){if(D!==antes||ocupado)return;D=r;var f=document.activeElement;if(form||aberta||aba==='orc'&&vista!=='lista'||f&&f.closest('#tela')){pintar();return}desenhar()}).withFailureHandler(function(){}).carregar(K)}
 // Página aberta desde antes de uma atualização: oferece a versão nova. Mude junto com VERSAO do Codigo.gs.
-var VPAG=8;
+var VPAG=9;
 function versaoNova(){if(!(D.versao>VPAG)||$('versao-nova'))return;$('abas').after(el('div',{id:'versao-nova',className:'alerta',role:'status'},['O painel tem uma versão nova. ',el('button',{type:'button',onclick:function(){location.replace(location.pathname+'?v='+Date.now())}},'Atualizar')]))}
 function pintar(){versaoNova();var q=avisos(),t=q.minhas+q.aniv+q.orc+q.ent;document.title=(t?'('+t+') ':'')+'Gestão';
  document.querySelectorAll('#abas button').forEach(function(b){var v=q[b.dataset.aba],o=b.querySelector('.bola');if(o)o.remove();
@@ -234,7 +234,7 @@ function real(v){return 'R$\u00a0'+(Number(v)||0).toLocaleString('pt-BR',{minimu
 function dinheiro(t){t=String(t).replace(/R\$|\s/g,'');if(t.indexOf(',')>=0)t=t.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'');return /^\d+(\.\d+)?$/.test(t)?Math.round(t*100)/100:0}
 function centavos(o){return o.itens.reduce(function(s,i){return s+Math.round(i.valor*100)*i.qtd},0)}
 function comDesconto(c){return real(Math.round(c*.95)/100)}
-// p.fs só existe em produto mexido no painel: número é foto do site, texto é foto guardada no Drive.
+// p.fs só existe em produto mexido no painel ou com a ordem das fotos ajustada: número é foto do site, texto é foto guardada no Drive.
 function fotoDe(p,n){var r=p.fs?p.fs[n-1]:n;return typeof r==='number'?'fotos/'+p.a+'-'+r+'.jpg':r?VAZIA+'#'+r:VAZIA}
 // Proposta fechada antes de uma mudança no produto continua com os dados daquele dia.
 function prod(i){return ORC&&ORC.antigos&&ORC.antigos[i.k]||IDX[ i.k ]}
