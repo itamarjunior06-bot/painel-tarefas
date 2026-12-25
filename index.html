@@ -275,7 +275,13 @@ function falarHoje(o){return aberto(o)&&!!o.proximo&&o.proximo<=D.hoje}
 function resumoOrc(l){function soma(f){var v=l.filter(f);return v.length+' · '+real(v.reduce(function(s,o){return s+o.total},0))}
  return el('div',{className:'resumo',style:'margin-top:18px'},[['Em aberto',aberto],['Aprovados',function(o){return o.fechado&&o.situacao==='aprovado'}],['Perdidos',function(o){return o.fechado&&o.situacao==='perdido'}]].map(function(x){return el('span',{},[x[0]+': ',el('b',{},soma(x[1]))])}))}
 function seloOrc(o){if(!o.fechado)return['','Rascunho'];if(falarHoje(o))return o.proximo<D.hoje?['atrasada','Contato atrasado']:['nova','Falar hoje'];if(aberto(o)&&o.vence<D.hoje)return['atrasada','Vencida'];return[o.situacao==='aprovado'?'feito':o.situacao==='conversa'?'viu':'',SIT[o.situacao]]}
-function msgOrc(o){var n=/^(fam|dona|sr|dr|casal|cond)/i.test(o.cliente)?'':primeiroNome(o.cliente),q=n&&n!=='[nome]'?'Oi, '+n+'!':'Oi!';
+// Nome para o cumprimento: "Itamar", "Dona Maria", "Dr. Paulo". Família, casal e empresa ficam só com "Oi!".
+function nomeCliente(c){var p=c.trim().split(/\s+/),t=norma(p[0]).replace(/\.$/,'');
+ function mai(x){return x===x.toLowerCase()||x===x.toUpperCase()?x[0].toUpperCase()+x.slice(1).toLowerCase():x}
+ if(p.some(function(x){return/^(familia|fam|casal|condominio|cond|construtora|escritorio|studio|estudio|arquitetura|engenharia|interiores|loja|empresa|residencia|casa|projeto|obra|cliente|ltda|me|eireli|sa)$/.test(norma(x).replace(/[.\/]/g,''))}))return'';
+ if(/^(dona|seu|sr|sra|srta|dr|dra)$/.test(t))return p[1]?mai(p[0])+' '+mai(p[1]):'';
+ return/^[a-z][a-z'-]+$/.test(t)?mai(p[0]):''}
+function msgOrc(o){var n=nomeCliente(o.cliente),q=n?'Oi, '+n+'!':'Oi!';
  return q+' Aqui é '+o.vendedor.split(' ')[0]+', da '+D.loja+'. '+(o.vence<D.hoje?'A proposta do seu projeto venceu em '+data(o.vence)+'. Quer que eu confirme os valores para você?':(o.notas.length?'A proposta do seu projeto vale até '+data(o.vence)+'. ':'Conseguiu ver a proposta do seu projeto? ')+'Se quiser ajustar algum item, é só me falar.')}
 function cartaoOrc(o){var ab=aberta===o.id,g=D.eu.gestor,s=seloOrc(o);
  function comCuidado(f){return function(e){if(sujo&&!certeza(e.currentTarget,'Descartar o que não foi salvo?'))return;f()}}
