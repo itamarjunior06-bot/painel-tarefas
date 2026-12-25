@@ -116,17 +116,20 @@ function link(u){return /^https?:\/\//.test(u)}
 function agora(t){return t.pessoa===D.eu.id&&t.arquivada!=='sim'&&!t.feitoEm&&((t.prazo&&t.prazo<D.hoje)||!t.inicio||t.inicio<=D.hoje)}
 function tem(a){return D.eu.abas.indexOf(a)>=0}
 function avisos(){return{minhas:tem('tarefas')?D.tarefas.filter(agora).length:0,aniv:(D.aniversarios||[]).filter(function(a){return a.faltam<=0&&a.faltam>-8&&!a.parabens}).length,
- orc:(D.orcamentos||[]).filter(function(o){return o.meu?falarHoje(o):D.eu.gestor&&o.abaixo&&!o.visto&&!o.arquivado}).length,ent:(D.entregas||[]).filter(minhaHoje).length}}
+ orc:(D.orcamentos||[]).filter(function(o){return o.meu?falarHoje(o)||temPend(o)&&!tem('entregas'):D.eu.gestor&&o.abaixo&&!o.visto&&!o.arquivado}).length,ent:(D.entregas||[]).filter(function(e){return minhaHoje(e)||minhaPend(e)}).length}}
 // Busca novidades sem atrapalhar: com algo aberto ou sendo escrito, muda só as bolinhas.
 function espiar(){if(!D||!K||ocupado||document.hidden)return;var antes=D;
  google.script.run.withSuccessHandler(function(r){if(D!==antes||ocupado)return;D=r;var f=document.activeElement;if(form||aberta||aba==='orc'&&vista!=='lista'||f&&f.closest('#tela')){pintar();return}desenhar()}).withFailureHandler(function(){}).carregar(K)}
-function pintar(){var q=avisos(),t=q.minhas+q.aniv+q.orc+q.ent;document.title=(t?'('+t+') ':'')+'Gestão';
+// Página aberta desde antes de uma atualização: oferece a versão nova. Mude junto com VERSAO do Codigo.gs.
+var VPAG=8;
+function versaoNova(){if(!(D.versao>VPAG)||$('versao-nova'))return;$('abas').after(el('div',{id:'versao-nova',className:'alerta',role:'status'},['O painel tem uma versão nova. ',el('button',{type:'button',onclick:function(){location.replace(location.pathname+'?v='+Date.now())}},'Atualizar')]))}
+function pintar(){versaoNova();var q=avisos(),t=q.minhas+q.aniv+q.orc+q.ent;document.title=(t?'('+t+') ':'')+'Gestão';
  document.querySelectorAll('#abas button').forEach(function(b){var v=q[b.dataset.aba],o=b.querySelector('.bola');if(o)o.remove();
   if(v)b.append(el('span',{className:'bola','aria-label':v===1?'1 pendente':v+' pendentes',role:'img'},v>99?'99+':String(v)))})}
 function desenhar(){
  if(!document.querySelector('header img'))$('loja').textContent=D.loja+' · Gestão';$('quem').textContent='Oi, '+D.eu.nome;$('sair').hidden=false;$('sair').disabled=false;var n=$('abas');var ab=[['minhas','Tarefas','tarefas'],['aniv','Aniversários','aniversarios'],['orc','Orçamentos','orcamentos'],['ent','Entregas','entregas'],['prod','Produtos','produtos'],['cad','Cadastro','cadastro'],['equipe','Acompanhar','acompanhar'],['pessoas','Pessoas','pessoas']].filter(function(a){return tem(a[2])});if(!ab.some(function(a){return a[0]===aba})){aba=ab[0][0];form=null;vista='lista'}n.hidden=false;
  n.replaceChildren.apply(n,ab.map(function(a){
-  return el('button',{type:'button','data-aba':a[0],'aria-current':String(aba===a[0]),onclick:function(){aba=a[0];aberta='';CADF.q='';PRODF.q='';ARQ='';form=null;vista='lista';desenhar();if(a[0]!=='equipe')espiar()}},a[1])}));pintar();
+  return el('button',{type:'button','data-aba':a[0],'aria-current':String(aba===a[0]),onclick:function(){aba=a[0];aberta='';CADF.q='';PRODF.q='';ARQ='';PENDF='';form=null;vista='lista';desenhar();if(a[0]!=='equipe')espiar()}},a[1])}));pintar();
  $('tela').replaceChildren(form?form():aba==='aniv'?telaAniv():aba==='orc'?telaOrc():aba==='ent'?telaEnt():aba==='prod'?telaProd():aba==='cad'?telaCad():aba==='equipe'?telaEquipe():aba==='pessoas'?telaPessoas():telaMinhas())}
 
 function telaMinhas(){
@@ -265,19 +268,20 @@ function telaListaOrc(){var g=D.eu.gestor,l=D.orcamentos.filter(function(o){retu
  return el('div',{},[el('div',{className:'botoes'},[el('button',{type:'button',className:'p',onclick:novo},'Novo orçamento'),g?el('button',{type:'button',onclick:function(){comCatalogo(function(){ir('precos')})}},'Tabela de preços'):null,
    g?el('button',{type:'button',onclick:function(){verArq=!verArq;desenhar()}},verArq?'Ver os atuais':'Ver arquivados'):null]),
   sujo&&ORC?el('div',{className:'alerta'},['Há um orçamento que não foi salvo'+(ORC.cliente?': '+ORC.cliente:'')+'. ',el('button',{type:'button',onclick:function(){comCatalogo(function(){ir('editor')})}},'Continuar')]):null,
-  g&&verArq?lista('Arquivados',l,true):el('div',{},[resumoOrc(l),
-   lista('Falar com o cliente',l.filter(falarHoje)),lista('Em andamento',l.filter(function(o){return aberto(o)&&!falarHoje(o)}),true),lista('Rascunhos',l.filter(function(o){return !o.fechado})),
-   guardados('Aprovados',l.filter(function(o){return o.fechado&&o.situacao==='aprovado'})),guardados('Perdidos',l.filter(function(o){return o.fechado&&o.situacao==='perdido'}))])])
+  g&&verArq?lista('Arquivados',l,true):el('div',{},[resumoOrc(l),lista('Entrega pendente',l.filter(temPend)),
+   lista('Falar com o cliente',l.filter(function(o){return falarHoje(o)&&!temPend(o)})),lista('Em andamento',l.filter(function(o){return aberto(o)&&!temPend(o)&&!falarHoje(o)}),true),lista('Rascunhos',l.filter(function(o){return !o.fechado})),
+   guardados('Aprovados',l.filter(function(o){return o.fechado&&o.situacao==='aprovado'&&!temPend(o)})),guardados('Perdidos',l.filter(function(o){return o.fechado&&o.situacao==='perdido'&&!temPend(o)}))])])
  function lista(tit,v,sempre){return v.length||sempre?el('div',{},[el('h2',{},tit+' ('+v.length+')'),v.length?el('div',{},v.map(cartaoOrc)):el('p',{className:'nota'},'Nada aqui por enquanto.')]):null}
  function guardados(tit,v){return v.length?el('details',{open:v.some(function(o){return o.id===aberta})},[el('summary',{},tit+' ('+v.length+')')].concat(v.map(cartaoOrc))):null}}
 
 // ---------- acompanhamento ----------
 var SIT={enviado:'Enviado',conversa:'Em conversa',aprovado:'Aprovado',perdido:'Perdido'};
 function aberto(o){return o.fechado&&!o.arquivado&&(o.situacao==='enviado'||o.situacao==='conversa')}
+function temPend(o){return !!o.pendencias.length&&!o.arquivado}
 function falarHoje(o){return aberto(o)&&!!o.proximo&&o.proximo<=D.hoje}
 function resumoOrc(l){function soma(f){var v=l.filter(f);return v.length+' · '+real(v.reduce(function(s,o){return s+o.total},0))}
  return el('div',{className:'resumo',style:'margin-top:18px'},[['Em aberto',aberto],['Aprovados',function(o){return o.fechado&&o.situacao==='aprovado'}],['Perdidos',function(o){return o.fechado&&o.situacao==='perdido'}]].map(function(x){return el('span',{},[x[0]+': ',el('b',{},soma(x[1]))])}))}
-function seloOrc(o){if(!o.fechado)return['','Rascunho'];if(falarHoje(o))return o.proximo<D.hoje?['atrasada','Contato atrasado']:['nova','Falar hoje'];if(aberto(o)&&o.vence<D.hoje)return['atrasada','Vencida'];return[o.situacao==='aprovado'?'feito':o.situacao==='conversa'?'viu':'',SIT[o.situacao]]}
+function seloOrc(o){if(temPend(o))return['atrasada','Entrega pendente'];if(!o.fechado)return['','Rascunho'];if(falarHoje(o))return o.proximo<D.hoje?['atrasada','Contato atrasado']:['nova','Falar hoje'];if(aberto(o)&&o.vence<D.hoje)return['atrasada','Vencida'];return[o.situacao==='aprovado'?'feito':o.situacao==='conversa'?'viu':'',SIT[o.situacao]]}
 // Nome para o cumprimento: "Itamar", "Dona Maria", "Dr. Paulo". Família, casal e empresa ficam só com "Oi!".
 function nomeCliente(c){var p=c.trim().split(/\s+/),t=norma(p[0]).replace(/\.$/,'');
  function mai(x){return x===x.toLowerCase()||x===x.toUpperCase()?x[0].toUpperCase()+x.slice(1).toLowerCase():x}
@@ -293,7 +297,7 @@ function cartaoOrc(o){var ab=aberta===o.id,g=D.eu.gestor,s=seloOrc(o);
  function comCuidado(f){return function(e){if(sujo&&!certeza(e.currentTarget,'Descartar o que não foi salvo?'))return;f()}}
  return el('section',{className:'cartao'},[el('button',{type:'button',className:'topo','aria-expanded':String(ab),onclick:function(){aberta=ab?'':o.id;desenhar()}},[
    el('span',{},[el('strong',{},o.cliente),el('small',{},[real(o.total),aberto(o)&&o.proximo?'Contato em '+data(o.proximo):'',aberto(o)?'Vale até '+data(o.vence):'',g?o.por:'',o.abaixo?'Abaixo da tabela'+(g&&!o.visto&&!o.meu?' (novo)':''):''].filter(String).join(' · '))]),el('span',{className:'selo '+s[0]},s[1])]),
-  ab?el('div',{className:'corpo'},[el('div',{className:'botoes'},[el('button',{type:'button',className:o.fechado?'':'p',onclick:comCuidado(function(){abrirOrc(o.id,'editor')})},'Abrir'),
+  ab?el('div',{className:'corpo'},[temPend(o)?el('div',{},o.pendencias.map(function(p){return caixaPend(p,o.meu||g)})):null,el('div',{className:'botoes'},[el('button',{type:'button',className:o.fechado?'':'p',onclick:comCuidado(function(){abrirOrc(o.id,'editor')})},'Abrir'),
     o.fechado?el('button',{type:'button',onclick:comCuidado(function(){abrirOrc(o.id,'previa')})},'Ver a proposta'):null,
     o.situacao==='aprovado'&&o.fechado&&!o.arquivado&&tem('entregas')?el('button',{type:'button',onclick:function(){novaEnt(o.id)}},'Agendar entrega'):null,
     el('button',{type:'button',onclick:comCuidado(function(){abrirOrc(o.id,'editor',true)})},'Copiar para outro cliente'),
@@ -543,21 +547,23 @@ function completar(f){var auto={};
 // ---------- entregas (montar.py junta este arquivo com Pagina.html) ----------
 // FOTOS guarda as imagens já vistas; PEND, as que ainda não chegaram ao painel (sem internet na obra, por exemplo).
 var FOTOS={},PEND={},ETAPA={agendada:'Agendada',caminho:'A caminho',chegou:'No local',entregue:'Entregue'},filaFotos=[],baixando=0;
-function minhaHoje(e){return e.responsavel===D.eu.id&&!e.arquivado&&e.etapa!=='entregue'&&e.data<=D.hoje}
+function minhaHoje(e){return e.responsavel===D.eu.id&&!e.arquivado&&!e.pendente&&e.etapa!=='entregue'&&e.data<=D.hoje}
+var PENDF='';
+function minhaPend(e){return e.pendente&&e.souVendedor&&!e.arquivado}
 function numeroZap(t){var z=t.replace(/\D/g,'');return z.length<12?'55'+z:z}
 function telaEnt(){
  var l=D.entregas.filter(function(e){return !e.arquivado}).sort(function(a,b){return a.data+a.hora<b.data+b.hora?-1:1});
- function f(x){return l.filter(x)}
+ function f(x){return l.filter(function(e){return !e.pendente&&x(e)})}
  function grupo(tit,v,sempre){return v.length||sempre?el('div',{},[el('h2',{},tit+' ('+v.length+')'),v.length?el('div',{},v.map(cartaoEnt)):el('p',{className:'nota'},'Nenhuma entrega aqui.')]):null}
  var feitas=f(function(e){return e.etapa==='entregue'}).reverse(),arq=D.entregas.filter(function(e){return e.arquivado});
  function guardadas(tit,v){return v.length?el('details',{open:v.some(function(e){return e.id===aberta})},[el('summary',{},tit+' ('+v.length+')')].concat(v.map(cartaoEnt))):null}
  return el('div',{},[el('div',{className:'botoes'},[el('button',{type:'button',className:'p',onclick:function(){novaEnt()}},'Nova entrega'),el('button',{type:'button',onclick:function(){chamar('carregar',[])}},'Atualizar')]),
-  grupo('Em andamento',f(function(e){return e.etapa==='caminho'||e.etapa==='chegou'})),grupo('Para hoje',f(function(e){return e.etapa==='agendada'&&e.data<=D.hoje}),true),grupo('Próximas',f(function(e){return e.etapa==='agendada'&&e.data>D.hoje})),
+  grupo('Pendentes',l.filter(function(e){return e.pendente})),grupo('Em andamento',f(function(e){return e.etapa==='caminho'||e.etapa==='chegou'})),grupo('Para hoje',f(function(e){return e.etapa==='agendada'&&e.data<=D.hoje}),true),grupo('Próximas',f(function(e){return e.etapa==='agendada'&&e.data>D.hoje})),
   guardadas('Entregues',feitas),guardadas('Arquivadas',arq)])}
-function cartaoEnt(e){var ab=aberta===e.id,tarde=e.etapa==='agendada'&&e.data<D.hoje;
+function cartaoEnt(e){var ab=aberta===e.id,tarde=e.pendente||e.etapa==='agendada'&&e.data<D.hoje;
  return el('section',{className:'cartao'},[el('button',{type:'button',className:'topo','aria-expanded':String(ab),onclick:function(){aberta=ab?'':e.id;desenhar()}},[
   el('span',{},[el('strong',{},e.cliente),el('small',{},[e.etapa==='entregue'?'Entregue em '+dataHora(e.entregueEm):data(e.data)+(e.hora?', '+e.hora:''),e.quem].filter(String).join(' · '))]),
-  el('span',{className:'selo '+(tarde?'atrasada':{caminho:'viu',chegou:'nova',entregue:'feito'}[e.etapa]||'')},tarde?'Atrasada':ETAPA[e.etapa])]),ab?corpoEnt(e):null])}
+  el('span',{className:'selo '+(tarde?'atrasada':{caminho:'viu',chegou:'nova',entregue:'feito'}[e.etapa]||'')},e.pendente?'Pendente':tarde?'Atrasada':ETAPA[e.etapa])]),ab?corpoEnt(e):null])}
 function corpoEnt(e){
  var fim=e.etapa==='entregue',c=el('div',{className:'corpo'}),b=[],eu=D.eu.nome.split(' ')[0],n=nomeCliente(e.cliente);
  function bt(rot,f,p){return el('button',{type:'button',className:p?'p':'',onclick:f},rot)}
@@ -568,7 +574,8 @@ function corpoEnt(e){
  if(linha)c.append(el('p',{className:'nota'},linha));
  if(e.local)c.append(el('p',{className:'nota'},el('a',{href:'https://www.google.com/maps?q='+e.local.split(',').slice(0,2).join(','),target:'_blank',rel:'noopener noreferrer'},'Ver no mapa o local da chegada')));
  if(e.obs)c.append(el('p',{className:'texto msg'},'Observações: '+e.obs));
- if(!fim&&!e.arquivado){
+ if(e.pendente&&!e.arquivado)c.append(caixaPend(e,e.edita||e.souVendedor,e.souVendedor?'':e.vendedor));
+ if(!fim&&!e.arquivado&&!e.pendente){
   if(e.etapa==='agendada')b.push(bt('Saí para entrega',function(){etapa('caminho')},true));
   if(e.etapa==='caminho'){
    b.push(bt('Avisar o cliente no WhatsApp',function(){open('https://wa.me/'+numeroZap(e.telefone)+'?text='+encodeURIComponent(saudacao()+(n?', '+n:'')+'! Aqui é '+eu+', da '+D.loja+'. Estou a caminho com a sua entrega. Vou compartilhar a minha localização nesta conversa para você acompanhar.'),'_blank','noopener')},true),bt('Cheguei',cheguei));
@@ -584,14 +591,32 @@ function corpoEnt(e){
  if(podeFoto){
   var arq=el('input',{type:'file',accept:'image/*',multiple:true,hidden:true,onchange:function(){receber(e,[].slice.call(arq.files))}});
   if(pend.length)c.append(el('div',{className:'alerta'},[pend.length+(pend.length===1?' foto ainda não foi enviada. ':' fotos ainda não foram enviadas. ')+'Não feche esta página. ',bt('Enviar agora',function(){subir(e.id)})]));
-  c.append(arq,el('div',{className:'botoes'},[bt('Adicionar fotos',function(){arq.click()}),bt('Colher assinatura e concluir',function(){if((PEND[e.id]||[]).length)return avisar('Envie as fotos que faltam antes de concluir.',true);if(!e.fotos.length)return avisar('Tire pelo menos uma foto da entrega antes de concluir.',true);abrirFim(e)},e.etapa==='chegou')]))}
+  c.append(arq,el('div',{className:'botoes'},[bt('Adicionar fotos',function(){arq.click()}),e.pendente?null:bt('Colher assinatura e concluir',function(){if((PEND[e.id]||[]).length)return avisar('Envie as fotos que faltam antes de concluir.',true);if(!e.fotos.length)return avisar('Tire pelo menos uma foto da entrega antes de concluir.',true);abrirFim(e)},e.etapa==='chegou')]))}
  if(fim)c.append(el('div',{className:'botoes'},bt('Ver o comprovante',function(){form=null;telaFolha(e)},true)));
  var g=[];
  if(e.edita&&!fim&&!e.arquivado)g.push(bt('Editar',function(){abrirEnt(e)}));
- if(podeFoto&&e.etapa!=='agendada')g.push(bt('Voltar uma etapa',function(ev){if(certeza(ev.currentTarget,'Voltar para "'+ETAPA[e.etapa==='chegou'?'caminho':'agendada']+'"?'))etapa(e.etapa==='chegou'?'caminho':'agendada')}));
+ if(!e.arquivado&&!e.pendente&&PENDF!==e.id)g.push(bt('Registrar pendência',function(){PENDF=e.id;desenhar();var t=$('pend-'+e.id);t.focus();t.scrollIntoView({block:'center'})}));
+ if(podeFoto&&!e.pendente&&e.etapa!=='agendada')g.push(bt('Voltar uma etapa',function(ev){if(certeza(ev.currentTarget,'Voltar para "'+ETAPA[e.etapa==='chegou'?'caminho':'agendada']+'"?'))etapa(e.etapa==='chegou'?'caminho':'agendada')}));
  if(e.edita)g.push(bt(e.arquivado?'Tirar do arquivo':'Arquivar',function(){chamar('arquivarEntrega',[e.id,!e.arquivado],function(){aberta=''})}));
+ if(PENDF===e.id&&!e.pendente&&!e.arquivado)c.append(formPend(e));
  if(g.length)c.append(el('div',{className:'botoes'},g));
+ if(e.notas.length)c.append(el('h2',{},'Histórico de pendências'),el('div',{},e.notas.map(notaPend)));
  return c}
+
+// ---------- pendências ----------
+function notaPend(n){return el('div',{className:'texto msg'},[el('div',{className:'nota'},dataHora(n.em)+' · '+n.por+' · '+(n.s==='pendente'?'Pendência':'Resolvida')),n.t])}
+function formPend(e){var m=campo('pend-'+e.id,'Qual é a pendência?','textarea','','Exemplo: faltou uma peça, produto com avaria, cliente ausente.');m.querySelector('textarea').maxLength=500;
+ return el('form',{className:'alerta',onsubmit:function(ev){ev.preventDefault();var t=m.querySelector('textarea').value.trim();if(t.length<3)return avisar('Escreva qual é a pendência.',true);
+   chamar('pendenciaEntrega',[e.id,t],function(){PENDF='';var a=D.avisou;avisar(a.eu?'Pendência registrada':a.email?'Pendência registrada. Aviso enviado para o e-mail de '+a.nome+'.':'Pendência registrada, mas o e-mail não saiu. Avise '+a.nome+' pelo WhatsApp.',!a.eu&&!a.email)})}},
+  [m,el('p',{className:'nota'},'A entrega fica pendente. '+(e.souVendedor?'O vendedor desta entrega é você.':'O vendedor, '+e.vendedor+', recebe um aviso.')),el('div',{className:'botoes'},[el('button',{type:'submit',className:'p'},'Deixar pendente'),el('button',{type:'button',onclick:function(){PENDF='';desenhar()}},'Cancelar')])])}
+// Também aparece no orçamento, para o vendedor que não tem a aba Entregas.
+function caixaPend(e,resolve,vend,cliente){var n=e.notas[0],fim=e.etapa==='entregue',cx=el('div',{className:'alerta'},[el('b',{},'Entrega pendente: '),n.t,el('div',{className:'nota'},dataHora(n.em)+' · '+n.por)]);
+ if(vend)cx.append(el('div',{className:'botoes'},el('button',{type:'button',onclick:function(){open('https://wa.me/?text='+encodeURIComponent('Oi, '+vend.split(' ')[0]+'! A entrega de '+e.cliente+' ficou pendente: '+n.t+'\nAbra o painel para resolver: '+location.origin+'/'),'_blank','noopener')}},'Avisar '+vend.split(' ')[0]+' no WhatsApp')));
+ if(!resolve)return cx;
+ var t=campo('res-'+e.id,'Como ficou resolvido?','textarea',''),d=campo('resd-'+e.id,'Novo dia da entrega','date',e.data<D.hoje?'':e.data),h=campo('resh-'+e.id,'Horário (opcional)','text',e.hora);t.querySelector('textarea').maxLength=500;d.querySelector('input').min=D.hoje;
+ cx.append(el('form',{onsubmit:function(ev){ev.preventDefault();var x=t.querySelector('textarea').value.trim(),dia=d.querySelector('input').value;if(x.length<3)return avisar('Escreva como ficou resolvido.',true);if(!fim&&!dia)return avisar('Escolha o novo dia da entrega.',true);
+   chamar('resolverPendencia',[e.id,{texto:x,data:dia,hora:h.querySelector('input').value}],function(){avisar(fim?'Pendência resolvida':'Pendência resolvida. A entrega voltou para a agenda.')})}},[t,fim?null:el('div',{className:'dois'},[d,h]),el('div',{className:'botoes'},el('button',{type:'submit',className:'p'},fim?'Resolver pendência':'Resolver e reagendar'))]));
+ return cx}
 
 // ---------- fotos ----------
 function baixarFoto(f,fn,args){return FOTOS[f]||(FOTOS[f]=new Promise(function(ok,er){filaFotos.push(function(){google.script.run.withSuccessHandler(function(r){ok(r);baixando--;girar()}).withFailureHandler(function(x){delete FOTOS[f];er(x);baixando--;girar()})[fn].apply(null,[K].concat(args))});girar()}))}
@@ -719,7 +744,7 @@ function formProd(p){
 
 // Aba, nome e o que ela libera. Os códigos são os mesmos de LIBERA, em Codigo.gs.
 var LIBERA=[['tarefas','Tarefas','recebe e marca as próprias tarefas'],['aniversarios','Aniversários','vê as datas, manda mensagem e marca'],['orcamentos','Orçamentos','monta propostas, vê os preços e só os próprios orçamentos'],
- ['entregas','Entregas','agenda entregas e registra fotos e assinatura. Vê as que criou ou vai fazer; o gestor vê todas'],['produtos','Produtos','adiciona e altera produtos do catálogo. Preço, só o gestor muda'],['cadastro','Cadastro','cadastra arquitetos e os próprios clientes'],['acompanhar','Acompanhar','cria tarefas e vê as de todos'],['pessoas','Pessoas','é gestor: cadastra pessoas, libera abas e, com Orçamentos marcado, vê os de todos e muda preços. Com Cadastro marcado, vê todos os clientes']];
+ ['entregas','Entregas','agenda entregas e registra fotos e assinatura. Vê as que criou, vai fazer ou vendeu; o gestor vê todas'],['produtos','Produtos','adiciona e altera produtos do catálogo. Preço, só o gestor muda'],['cadastro','Cadastro','cadastra arquitetos e os próprios clientes'],['acompanhar','Acompanhar','cria tarefas e vê as de todos'],['pessoas','Pessoas','é gestor: cadastra pessoas, libera abas e, com Orçamentos marcado, vê os de todos e muda preços. Com Cadastro marcado, vê todos os clientes']];
 function telaPessoas(){
  return el('div',{},[el('p',{className:'nota'},'O link de cada pessoa serve uma vez, para ela criar a senha. Mande só para ela, nunca em grupo.'),
   el('button',{type:'button',className:'p',onclick:function(){abrirPessoa(null)}},'Adicionar pessoa'),
