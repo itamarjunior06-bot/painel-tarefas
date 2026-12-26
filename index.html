@@ -121,7 +121,7 @@ function avisos(){return{minhas:tem('tarefas')?D.tarefas.filter(agora).length:0,
 function espiar(){if(!D||!K||ocupado||document.hidden)return;var antes=D;
  google.script.run.withSuccessHandler(function(r){if(D!==antes||ocupado)return;D=r;var f=document.activeElement;if(form||aberta||aba==='orc'&&vista!=='lista'||f&&f.closest('#tela')){pintar();return}desenhar()}).withFailureHandler(function(){}).carregar(K)}
 // Página aberta desde antes de uma atualização: oferece a versão nova. Mude junto com VERSAO do Codigo.gs.
-var VPAG=10;
+var VPAG=11;
 function versaoNova(){if(!(D.versao>VPAG)||$('versao-nova'))return;$('abas').after(el('div',{id:'versao-nova',className:'alerta',role:'status'},['O painel tem uma versão nova. ',el('button',{type:'button',onclick:function(){location.replace(location.pathname+'?v='+Date.now())}},'Atualizar')]))}
 function pintar(){versaoNova();var q=avisos(),t=q.minhas+q.aniv+q.orc+q.ent;document.title=(t?'('+t+') ':'')+'Gestão';
  document.querySelectorAll('#abas button').forEach(function(b){var v=q[b.dataset.aba],o=b.querySelector('.bola');if(o)o.remove();
@@ -136,7 +136,7 @@ function telaMinhas(){
  var m=D.tarefas.filter(function(t){return t.pessoa===D.eu.id&&t.arquivada!=='sim'}).sort(function(a,b){return (a.prazo||'9')<(b.prazo||'9')?-1:1});
  var g=[['Atrasadas',function(t){return !t.feitoEm&&t.prazo&&t.prazo<D.hoje}],['Para fazer agora',function(t){return !t.feitoEm&&!(t.prazo&&t.prazo<D.hoje)&&(!t.inicio||t.inicio<=D.hoje)}],
   ['Próximas',function(t){return !t.feitoEm&&t.inicio>D.hoje}],['Feitas',function(t){return t.feitoEm}]];
- var c=el('div');g.forEach(function(x){var l=m.filter(x[1]);if(l.length)c.append(el('h2',{},x[0]+' ('+l.length+')'),el('div',{},l.map(function(t){return cartao(t,true)})))});
+ var c=el('div');if(tem('acompanhar'))c.append(el('div',{className:'botoes'},el('button',{type:'button',className:'p',onclick:function(){abrirForm(null)}},'Nova tarefa')));g.forEach(function(x){var l=m.filter(x[1]);if(l.length)c.append(el('h2',{},x[0]+' ('+l.length+')'),el('div',{},l.map(function(t){return cartao(t,true)})))});
  if(!m.length)c.append(el('p',{className:'vazio'},'Nenhuma tarefa para você por enquanto.'));return c}
 
 function cartao(t,meu){
@@ -215,12 +215,12 @@ function campo(id,rot,tipo,val,dica){var i=el(tipo==='textarea'?'textarea':'inpu
 function abrirForm(t){var no=null;form=function(){return no||(no=formTarefa(t))};desenhar();scrollTo(0,0)}
 function formTarefa(t){
  var ed=!!t;t=t||{itens:[]};
- var f=el('form',{onsubmit:function(e){e.preventDefault();
+ var de=aba,f=el('form',{onsubmit:function(e){e.preventDefault();var qs=[].map.call(f.querySelectorAll('[name=quem]:checked'),function(x){return x.value});if(!qs.length)return avisar('Escolha quem vai fazer.',true);
   chamar('salvarTarefa',[{id:t.id||'',titulo:$('titulo').value,descricao:$('descricao').value,mensagem:$('mensagem').value,itens:$('itens').value,inicio:$('inicio').value,prazo:$('prazo').value,
-   exigeComentario:$('exige').checked,pessoas:[].map.call(f.querySelectorAll('[name=quem]:checked'),function(x){return x.value})}],function(){form=null;aba='equipe';avisar('Tarefa salva')})}},[
+   exigeComentario:$('exige').checked,pessoas:qs}],function(){form=null;aba=de;avisar('Tarefa salva para '+qs.map(nome).join(', ')+(de==='minhas'&&qs.some(function(q){return q!==D.eu.id})?'. Veja o andamento em Acompanhar.':'.'))})}},[
   el('h2',{},ed?'Editar tarefa':'Nova tarefa'),campo('titulo','O que fazer','text',t.titulo),
   el('fieldset',{style:'border:0;padding:0;margin:14px 0 0'},[el('legend',{style:'font-weight:600;padding:0'},'Quem vai fazer')].concat(D.pessoas.filter(function(p){return p.ativo&&(p.abas.indexOf('tarefas')>=0||p.id===t.pessoa)}).map(function(p){
-   return el('label',{className:'marca'},[el('input',{type:ed?'radio':'checkbox',name:'quem',value:p.id,checked:ed?t.pessoa===p.id:D.pessoas.length===1}),p.nome])}))),
+   return el('label',{className:'marca'},[el('input',{type:ed?'radio':'checkbox',name:'quem',value:p.id,checked:ed?t.pessoa===p.id:D.pessoas.length===1}),p.nome])}),tem('pessoas')?el('p',{className:'nota',style:'margin:4px 0 0'},'Falta alguém? Cadastre em Pessoas e marque a aba Tarefas para essa pessoa.'):[])),
   el('div',{className:'dois'},[campo('inicio','Começa em','date',t.inicio),campo('prazo','Prazo','date',t.prazo)]),campo('descricao','Como fazer','textarea',t.descricao),
   campo('itens','Lista para marcar','textarea',t.itens.map(function(i){return i.t===i.u?i.u:i.t+(i.u?' '+i.u:'')}).join('\n'),'Um item por linha. Se tiver link, cole na mesma linha.'),
   campo('mensagem','Mensagem pronta para copiar','textarea',t.mensagem),
@@ -265,10 +265,10 @@ function falta(){if(!ORC.cliente.trim())return'Escreva o nome do cliente.';if(!/
 function salvarOrc(depois,fechar){ORC.antigos=null;var d=JSON.parse(JSON.stringify(ORC));d.itens.forEach(function(i){var c=codigosDe(i);if(!i.codigo&&c.length===1&&prod(i).c.length>1)i.codigo=c[0];delete i.auto});
  chamar('salvarOrcamento',[d,!!fechar],function(){ORC.id=D.salvo;ORC.cond=null;sujo=false;depois()})}
 
-function telaOrc(){return vista==='editor'&&ORC?telaEditor():vista==='previa'&&ORC?telaPrevia():vista==='precos'&&CAT?telaPrecos():telaListaOrc()}
+function telaOrc(){return vista==='editor'&&ORC?telaEditor():vista==='previa'&&ORC?telaPrevia():vista==='precos'&&CAT?telaPrecos():vista==='rank'?telaRank():telaListaOrc()}
 function telaListaOrc(){var g=D.eu.gestor,l=D.orcamentos.filter(function(o){return o.arquivado===(g&&verArq)});
  function novo(e){if(sujo&&!certeza(e.currentTarget,'Descartar o que não foi salvo?'))return;comCatalogo(function(){ORC=novoOrc();sujo=false;ir('editor')})}
- return el('div',{},[el('div',{className:'botoes'},[el('button',{type:'button',className:'p',onclick:novo},'Novo orçamento'),g?el('button',{type:'button',onclick:function(){comCatalogo(function(){ir('precos')})}},'Tabela de preços'):null,
+ return el('div',{},[el('div',{className:'botoes'},[el('button',{type:'button',className:'p',onclick:novo},'Novo orçamento'),g?el('button',{type:'button',onclick:function(){comCatalogo(function(){ir('precos')})}},'Tabela de preços'):null,el('button',{type:'button',onclick:function(){aberta='';ir('rank')}},'Ranking de arquitetos'),
    g?el('button',{type:'button',onclick:function(){verArq=!verArq;desenhar()}},verArq?'Ver os atuais':'Ver arquivados'):null]),
   sujo&&ORC?el('div',{className:'alerta'},['Há um orçamento que não foi salvo'+(ORC.cliente?': '+ORC.cliente:'')+'. ',el('button',{type:'button',onclick:function(){comCatalogo(function(){ir('editor')})}},'Continuar')]):null,
   g&&verArq?lista('Arquivados',l,true):el('div',{},[resumoOrc(l),lista('Entrega pendente',l.filter(temPend)),
@@ -318,6 +318,31 @@ function contatoOrc(o){
   el('form',{onsubmit:function(e){e.preventDefault();chamar('acompanharOrcamento',[o.id,{situacao:sit.value,texto:nota.querySelector('textarea').value,proximo:px.hidden?'':px.querySelector('input').value}],function(){aberta=''})}},[
    el('h2',{},'Registrar contato'),el('div',{className:'dois'},[el('div',{},[el('label',{className:'c',htmlFor:sit.id},'Situação'),sit]),px]),nota,el('div',{className:'botoes'},el('button',{type:'submit'},'Salvar contato'))]),
   historicoOrc(o)])}
+
+// ---------- ranking de arquitetos ----------
+// Conta propostas fechadas e não arquivadas. "Arq. Ana Lima" e "ana lima" são a mesma pessoa.
+var RANK={de:'tres',por:'n'};
+function chaveArq(n){return norma(n).replace(/[^a-z0-9&]+/g,' ').trim().replace(/^(arquitet[oa]|arq|dra?)(\([oa]\))? (?=.)/,'').replace(/^[oa] (?=.)/,'')}
+function ranking(l,de,por){var m={};
+ l.forEach(function(o){var k=chaveArq(o.arquiteto||'');if(!k||!o.fechado||o.arquivado||o.data<de)return;
+  var r=m[k]=m[k]||{k:k,nome:o.arquiteto.trim(),n:0,ap:0,total:0,valor:0,l:[]};r.n++;r.total+=o.total;r.l.push(o);if(o.situacao==='aprovado'){r.ap++;r.valor+=o.total}});
+ var ordem=[por,'n','ap','valor','total'];
+ return Object.keys(m).map(function(k){return m[k]}).sort(function(a,b){for(var i=0;i<ordem.length;i++)if(a[ordem[i]]!==b[ordem[i]])return b[ordem[i]]-a[ordem[i]];return a.nome.localeCompare(b.nome)})}
+function telaRank(){
+ var h=D.hoje,a=Number(h.slice(0,4)),tres=new Date(Date.UTC(a,Number(h.slice(5,7))-3,1)).toISOString().slice(0,10),de={mes:h.slice(0,8)+'01',tres:tres,ano:a+'-01-01',tudo:''}[RANK.de];
+ var r=ranking(D.orcamentos,de,RANK.por),sem=D.orcamentos.filter(function(o){return o.fechado&&!o.arquivado&&o.data>=de&&!chaveArq(o.arquiteto||'')}).length,cad={};
+ (D.cadastros||[]).forEach(function(c){if(c.tipo==='arquiteto'&&!c.arquivado)cad[chaveArq(c.nome)]=c});
+ function esc(id,rot,k,ops){return el('div',{},[el('label',{className:'c',htmlFor:id},rot),el('select',{id:id,onchange:function(e){RANK[k]=e.target.value;aberta='';desenhar();$(id).focus()}},ops.map(function(o){return el('option',{value:o[0],selected:o[0]===RANK[k]},o[1])}))])}
+ function plural(n,um,mais){return n+' '+(n===1?um:mais)}
+ return el('div',{},[el('h2',{},'Ranking de arquitetos'),el('p',{className:'nota'},(D.eu.gestor?'Conta as propostas fechadas de toda a equipe.':'Conta só as suas propostas fechadas.')+' Rascunhos e arquivados ficam de fora.'),
+  el('div',{className:'dois'},[esc('rk-de','Período','de',[['mes','Este mês'],['tres','Últimos 3 meses'],['ano','Este ano'],['tudo','Desde o início']]),esc('rk-por','Ordenar por','por',[['n','Mais propostas'],['ap','Mais aprovadas'],['valor','Maior valor aprovado']])]),
+  el('div',{style:'margin-top:16px'},r.length?r.map(function(x,i){var id='rk-'+x.k,ab=aberta===id,c=cad[x.k];
+   return el('section',{className:'cartao'},[el('button',{type:'button',className:'topo','aria-expanded':String(ab),onclick:function(){aberta=ab?'':id;desenhar()}},[
+     el('span',{},[el('strong',{},(i+1)+'º  '+(c?c.nome:x.nome)),el('small',{},[plural(x.n,'proposta','propostas')+', '+real(x.total),x.ap?plural(x.ap,'aprovada','aprovadas')+', '+real(x.valor):'nenhuma aprovada',c&&c.cidade].filter(Boolean).join(' · '))]),i<3?el('span',{className:'selo viu'},'Top '+(i+1)):null]),
+    ab?el('div',{className:'corpo'},[c||!tem('cadastro')?null:el('p',{className:'nota'},'Este nome não está no Cadastro. Se for alguém que já está lá, corrija o nome no orçamento para somar junto.'),
+     el('ul',{className:'lista'},x.l.map(function(o){return el('li',{},[o.cliente,real(o.total),SIT[o.situacao],data(o.data),D.eu.gestor?o.por:''].filter(String).join(' · '))}))]):null])}):el('p',{className:'vazio'},'Nenhuma proposta com arquiteto neste período. Preencha o campo Arquiteto(a) no orçamento para ele entrar aqui.')),
+  sem?el('p',{className:'nota'},plural(sem,'proposta deste período está','propostas deste período estão')+' sem arquiteto e não '+(sem===1?'entra':'entram')+' na conta.'):null,
+  el('div',{className:'botoes'},el('button',{type:'button',onclick:function(){aberta='';ir('lista')}},'Voltar'))])}
 
 function telaPrecos(){var n=Object.keys(PRECO).length,t=0;CAT.forEach(function(p){t+=p.c.length});
  return el('form',{onsubmit:function(e){e.preventDefault();pedir('salvarPrecos',[K,$('colar').value],function(r){PRECO=r.precos;desenhar();
