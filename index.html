@@ -27,7 +27,7 @@ header{background:var(--tinta);color:#f7f4ef;padding:34px 20px 26px;text-align:c
 header img{display:block;width:min(270px,74vw);height:auto;margin:0 auto 22px}
 .caixa{max-width:820px;margin:0 auto}
 h1{font-size:.8125rem;margin:0;font-weight:400;letter-spacing:.24em;text-indent:.24em;text-transform:uppercase;color:#d9c7ae}
-#sair{background:none;color:#d9c7ae;border-color:#5a5047;margin-top:12px;min-height:44px}
+#sair,#conf{background:none;color:#d9c7ae;border-color:#5a5047;margin:12px 4px 0;min-height:44px}#conf[aria-current=true]{border-color:#d9c7ae;color:#fff}
 .entrada{max-width:380px;margin:32px auto}.entrada .p{width:100%}
 header p{margin:6px 0 0;color:#efe9e0;font-size:1.0625rem}
 nav{display:flex;justify-content:center;justify-content:safe center;overflow-x:auto;scrollbar-width:none;gap:4px;border-bottom:1px solid var(--linha);margin:0 0 20px}
@@ -71,7 +71,7 @@ textarea{min-height:88px;resize:vertical}.dois{display:grid;grid-template-column
 </style>
 </head>
 <body>
-<header><div class="caixa"><img src="logo.png" alt="Casa Nobre Conceito" width="840" height="166"><h1 id="loja">Gestão</h1><p id="quem">Carregando...</p><button type="button" id="sair" hidden>Sair</button></div></header>
+<header><div class="caixa"><img src="logo.png" alt="Casa Nobre Conceito" width="840" height="166"><h1 id="loja">Gestão</h1><p id="quem">Carregando...</p><button type="button" id="conf" hidden>Configurações</button><button type="button" id="sair" hidden>Sair</button></div></header>
 <main class="caixa"><nav id="abas" hidden></nav><div id="tela"></div></main>
 <div id="aviso" role="status" aria-live="polite" hidden></div>
 <script>
@@ -89,7 +89,7 @@ function guardar(k){K=k;try{k?localStorage.setItem('painel-sessao',k):localStora
 function pedir(fn,args,ok,erro){if(ocupado)return;ocupado=true;travar(true);avisar('Um momento...');
  google.script.run.withSuccessHandler(function(r){ocupado=false;travar(false);$('aviso').hidden=true;ok(r)}).withFailureHandler(function(e){ocupado=false;travar(false);if(D&&/^Sua sessão/.test(limpa(e)))fora();avisar(limpa(e),true);if(erro)erro(e)})[fn].apply(null,args)}
 function dentro(r){guardar(r.k);CONVITE='';if(location.hash)history.replaceState(null,'',location.pathname);D=r.painel;if(ORC&&ORC.dono!==D.eu.id){ORC=null;sujo=false}form=null;aba='minhas';vista='lista';aberta='';desenhar()}
-function fora(){document.title='Gestão';guardar('');D=null;form=null;rascunho={};CAT=null;IDX={};PRECO={};FOTOS={};PEND={};$('abas').hidden=true;$('sair').hidden=true;telaEntrar()}
+function fora(){document.title='Gestão';guardar('');D=null;form=null;rascunho={};CAT=null;IDX={};PRECO={};FOTOS={};PEND={};$('abas').hidden=true;$('sair').hidden=$('conf').hidden=true;telaEntrar()}
 function campoSenha(id,rot,auto,dica){var c=campo(id,rot,'password','',dica),i=c.querySelector('input');i.autocomplete=auto;i.required=true;
  c.append(el('label',{className:'marca'},[el('input',{type:'checkbox',onchange:function(e){i.type=e.target.checked?'text':'password'}}),'Mostrar senha']));return c}
 function telaEntrar(){$('quem').textContent='Entre com o seu usuário e a sua senha';
@@ -121,13 +121,13 @@ function avisos(){return{minhas:tem('tarefas')?D.tarefas.filter(agora).length:0,
 function espiar(){if(!D||!K||ocupado||document.hidden)return;var antes=D;
  google.script.run.withSuccessHandler(function(r){if(D!==antes||ocupado)return;D=r;var f=document.activeElement;if(form||aberta||aba==='orc'&&vista!=='lista'||f&&f.closest('#tela')){pintar();return}desenhar()}).withFailureHandler(function(){}).carregar(K)}
 // Página aberta desde antes de uma atualização: oferece a versão nova. Mude junto com VERSAO do Codigo.gs.
-var VPAG=9;
+var VPAG=10;
 function versaoNova(){if(!(D.versao>VPAG)||$('versao-nova'))return;$('abas').after(el('div',{id:'versao-nova',className:'alerta',role:'status'},['O painel tem uma versão nova. ',el('button',{type:'button',onclick:function(){location.replace(location.pathname+'?v='+Date.now())}},'Atualizar')]))}
 function pintar(){versaoNova();var q=avisos(),t=q.minhas+q.aniv+q.orc+q.ent;document.title=(t?'('+t+') ':'')+'Gestão';
  document.querySelectorAll('#abas button').forEach(function(b){var v=q[b.dataset.aba],o=b.querySelector('.bola');if(o)o.remove();
   if(v)b.append(el('span',{className:'bola','aria-label':v===1?'1 pendente':v+' pendentes',role:'img'},v>99?'99+':String(v)))})}
 function desenhar(){
- if(!document.querySelector('header img'))$('loja').textContent=D.loja+' · Gestão';$('quem').textContent='Oi, '+D.eu.nome;$('sair').hidden=false;$('sair').disabled=false;var n=$('abas');var ab=[['minhas','Tarefas','tarefas'],['aniv','Aniversários','aniversarios'],['orc','Orçamentos','orcamentos'],['ent','Entregas','entregas'],['prod','Produtos','produtos'],['cad','Cadastro','cadastro'],['equipe','Acompanhar','acompanhar'],['pessoas','Pessoas','pessoas']].filter(function(a){return tem(a[2])});if(!ab.some(function(a){return a[0]===aba})){aba=ab[0][0];form=null;vista='lista'}n.hidden=false;
+ if(!document.querySelector('header img'))$('loja').textContent=D.loja+' · Gestão';$('quem').textContent='Oi, '+D.eu.nome;$('sair').hidden=false;$('sair').disabled=false;var n=$('abas');var ab=[['minhas','Tarefas','tarefas'],['aniv','Aniversários','aniversarios'],['orc','Orçamentos','orcamentos'],['ent','Entregas','entregas'],['prod','Produtos','produtos'],['cad','Cadastro','cadastro'],['equipe','Acompanhar','acompanhar'],['pessoas','Pessoas','pessoas']].filter(function(a){return tem(a[2])});$('conf').hidden=!D.eu.gestor;$('conf').disabled=false;$('conf').setAttribute('aria-current',String(aba==='conf'));if(!ab.some(function(a){return a[0]===aba})&&!(aba==='conf'&&D.eu.gestor&&form)){aba=ab[0][0];form=null;vista='lista'}n.hidden=false;
  n.replaceChildren.apply(n,ab.map(function(a){
   return el('button',{type:'button','data-aba':a[0],'aria-current':String(aba===a[0]),onclick:function(){aba=a[0];aberta='';CADF.q='';PRODF.q='';ARQ='';PENDF='';form=null;vista='lista';desenhar();if(a[0]!=='equipe')espiar()}},a[1])}));pintar();
  $('tela').replaceChildren(form?form():aba==='aniv'?telaAniv():aba==='orc'?telaOrc():aba==='ent'?telaEnt():aba==='prod'?telaProd():aba==='cad'?telaCad():aba==='equipe'?telaEquipe():aba==='pessoas'?telaPessoas():telaMinhas())}
@@ -169,19 +169,19 @@ function corpo(t,meu){
 
 var MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 function telaAniv(){
- var l=D.aniversarios.slice().sort(function(a,b){return a.data<b.data?-1:a.data>b.data?1:a.nome.localeCompare(b.nome)}),atual=D.hoje.slice(5,7),c=el('div');
+ var l=D.aniversarios.slice().sort(function(a,b){return a.data<b.data?-1:a.data>b.data?1:a.nome.localeCompare(b.nome)}),atual=D.hoje.slice(5,7),pd=D.conf.aniversarioDias,c=el('div');
  c.append(el('label',{className:'c'},['Mostrar',el('select',{onchange:function(e){mes=e.target.value;aberta='';desenhar()}},[['','Hoje e próximos dias']].concat(MESES.map(function(m,i){return[('0'+(i+1)).slice(-2),m[0].toUpperCase()+m.slice(1)]})).map(function(o){return el('option',{value:o[0],selected:o[0]===mes},o[1])}))]),
-  el('p',{className:'nota'},'Presente: decida dois dias antes. Vale para quem já comprou, indicou ou tem proposta aberta.'));
- var g=mes?[[MESES[mes-1][0].toUpperCase()+MESES[mes-1].slice(1),function(a){return a.dia.slice(0,2)===mes}]]:[['Hoje',function(a){return a.faltam===0}],['Próximos 7 dias',function(a){return a.faltam>0&&a.faltam<8}],
-  ['Passaram nos últimos 7 dias, sem parabéns',function(a){return a.faltam<0&&a.faltam>-8&&(!a.parabens||aberta===a.id)}],['Mais adiante em '+MESES[atual-1],function(a){return a.faltam>7&&a.dia.slice(0,2)===atual}]];
+  el('p',{className:'nota'},D.conf.notaPresente));
+ var g=mes?[[MESES[mes-1][0].toUpperCase()+MESES[mes-1].slice(1),function(a){return a.dia.slice(0,2)===mes}]]:[['Hoje',function(a){return a.faltam===0}],[pd===1?'Amanhã':'Próximos '+pd+' dias',function(a){return a.faltam>0&&a.faltam<=pd}],
+  ['Passaram nos últimos 7 dias, sem parabéns',function(a){return a.faltam<0&&a.faltam>-8&&(!a.parabens||aberta===a.id)}],['Mais adiante em '+MESES[atual-1],function(a){return a.faltam>pd&&a.dia.slice(0,2)===atual}]];
  if(mes)l.sort(function(a,b){return a.dia<b.dia?-1:a.dia>b.dia?1:0});
- g.forEach(function(x,i){var v=l.filter(x[1]);if(v.length||(!mes&&i<2))c.append(el('h2',{},x[0]+' ('+v.length+')'),v.length?el('div',{},v.map(cartaoAniv)):el('p',{className:'nota'},i?'Ninguém nos próximos 7 dias.':'Ninguém faz aniversário hoje.'))});
+ g.forEach(function(x,i){var v=l.filter(x[1]);if(v.length||(!mes&&i<2))c.append(el('h2',{},x[0]+' ('+v.length+')'),v.length?el('div',{},v.map(cartaoAniv)):el('p',{className:'nota'},i?(pd===1?'Ninguém faz aniversário amanhã.':'Ninguém nos próximos '+pd+' dias.'):'Ninguém faz aniversário hoje.'))});
  return c}
 function primeiroNome(n){var p=n.trim().split(/\s+/);
  return p.length<2||/arq|est[uú]d|studio|ateli|interior|design|engenh|projet|constru|assoc|escrit|casa|decor|ltda|paisag|ambient|&|\+|\||\/|\d|\be\b/i.test(n)||!/^[A-ZÀ-Ú][a-zà-ú]{2,}$/.test(p[0])?'[nome]':p[0]}
-function msgAniv(a){return saudacao()+', '+primeiroNome(a.nome)+'! Aqui é '+D.eu.nome.split(' ')[0]+', da '+D.loja+(a.faltam<0?'. Seu aniversário foi há poucos dias e eu não quis deixar passar. ':'. Hoje é dia de celebrar você. ')+'Feliz aniversário! Que o novo ano traga saúde, alegria e bons projetos.'}
+function msgAniv(a){return molde(D.conf[a.faltam<0?'msgAniversarioDepois':'msgAniversario'],{nome:primeiroNome(a.nome),vendedor:D.eu.nome.split(' ')[0]})}
 function cartaoAniv(a){
- var ab=aberta===a.id,quando=a.faltam===0?'Hoje':a.faltam===1?'Amanhã':a.faltam>1&&a.faltam<8?'Em '+a.faltam+' dias':'';
+ var ab=aberta===a.id,quando=a.faltam===0?'Hoje':a.faltam===1?'Amanhã':a.faltam>1&&a.faltam<=Math.max(7,D.conf.aniversarioDias)?'Em '+a.faltam+' dias':'';
  return el('section',{className:'cartao'},[el('button',{type:'button',className:'topo','aria-expanded':String(ab),onclick:function(){aberta=ab?'':a.id;desenhar()}},[
   el('span',{},[el('strong',{},a.nome),el('small',{},[a.dia.split('-').reverse().join('/'),quando,a.cidade].filter(String).join(' · '))]),
   a.parabens||a.presente?el('span',{className:'selo feito'},[a.parabens?'Parabenizado':'',a.presente?'Presente':''].filter(String).join(' + ')):null]),ab?corpoAniv(a):null])}
@@ -233,16 +233,19 @@ function norma(t){return String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'
 function real(v){return 'R$\u00a0'+(Number(v)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}
 function dinheiro(t){t=String(t).replace(/R\$|\s/g,'');if(t.indexOf(',')>=0)t=t.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'');return /^\d+(\.\d+)?$/.test(t)?Math.round(t*100)/100:0}
 function centavos(o){return o.itens.reduce(function(s,i){return s+Math.round(i.valor*100)*i.qtd},0)}
-function comDesconto(c){return real(Math.round(c*.95)/100)}
+function comDesconto(c,p){return real(Math.round(c*(100-p)/100)/100)}
+// Proposta fechada guarda as condições do dia. Rascunho e proposta nova usam as de Configurações.
+function condDe(o){return o.cond||D.conf}
+function condMudou(){return !!ORC.cond&&Object.keys(ORC.cond).some(function(c){return ORC.cond[c]!==D.conf[c]})}
 // p.fs só existe em produto mexido no painel ou com a ordem das fotos ajustada: número é foto do site, texto é foto guardada no Drive.
 function fotoDe(p,n){var r=p.fs?p.fs[n-1]:n;return typeof r==='number'?'fotos/'+p.a+'-'+r+'.jpg':r?VAZIA+'#'+r:VAZIA}
 // Proposta fechada antes de uma mudança no produto continua com os dados daquele dia.
 function prod(i){return ORC&&ORC.antigos&&ORC.antigos[i.k]||IDX[ i.k ]}
 function certeza(b,txt){if(b.dataset.certeza)return true;b.dataset.certeza='1';b.textContent=txt;return false}
 function comCatalogo(f){if(CAT&&CATV===D.catv)return f();pedir('catalogo',[K],function(r){CAT=r.produtos;CATV=D.catv=r.catv;IDX={};PRECO=r.precos;CAT.forEach(function(p){IDX[p.k]=p;p.b=norma([p.n,p.c.join(' '),p.m,p.g].join(' '))});f()})}
-function novoOrc(){return{id:'',dono:D.eu.id,cliente:'',telefone:'',arquiteto:'',cidade:'',data:D.hoje,validade:5,vendedor:D.eu.nome,whatsapp:'(22) 98877-1049',entrega:'',ambiente:'',uso:'',fase:'',prioridade:'',vista5:false,itens:[]}}
+function novoOrc(){return{id:'',dono:D.eu.id,cliente:'',telefone:'',arquiteto:'',cidade:'',data:D.hoje,validade:D.conf.validade,vendedor:D.eu.nome,whatsapp:D.conf.whatsapp,entrega:'',ambiente:'',uso:'',fase:'',prioridade:'',vista5:false,itens:[]}}
 function ir(v){vista=v;desenhar();scrollTo(0,0)}
-function abrirOrc(id,v,copia){pedir('abrirOrcamento',[K,id],function(r){D=r.painel;comCatalogo(function(){ORC=r.dados;ORC.id=copia?'':r.id;ORC.dono=D.eu.id;ORC.antigos=v==='previa'?r.antigos:null;if(copia){ORC.data=D.hoje;ORC.cliente=ORC.telefone='';ORC.vista5=false}sujo=!!copia;ir(v)})})}
+function abrirOrc(id,v,copia){pedir('abrirOrcamento',[K,id],function(r){D=r.painel;comCatalogo(function(){ORC=r.dados;ORC.id=copia?'':r.id;ORC.dono=D.eu.id;ORC.antigos=v==='previa'?r.antigos:null;if(copia){ORC.cond=null;ORC.data=D.hoje;ORC.cliente=ORC.telefone='';ORC.vista5=false}sujo=!!copia;ir(v)})})}
 
 function codigosDe(i){var p=prod(i),c=p.c;if(i.codigo)return[i.codigo];if(p.e&&i.tensao){var r=new RegExp('-'+(/127/.test(i.tensao)?1:2)+'[A-Z]{3}$'),f=c.filter(function(x){return r.test(x)});if(f.length)return f}return c}
 function tabelaDe(i){var v=codigosDe(i).map(function(c){return PRECO[c]||0});return v.every(function(x){return x===v[0]})?v[0]:0}
@@ -260,7 +263,7 @@ function avisosItem(i){var p=prod(i),a=[],t=tensaoDe(i),c=codigosDe(i),tb=tabela
 function falta(){if(!ORC.cliente.trim())return'Escreva o nome do cliente.';if(!/^\d{10,15}$/.test(ORC.telefone.replace(/\D/g,'')))return'Escreva o telefone do cliente, com DDD.';if(!ORC.data)ORC.data=D.hoje;if(!ORC.vendedor.trim())return'Escreva o nome do vendedor.';if(!ORC.itens.length)return'Escolha pelo menos um produto.';
  for(var n=0;n<ORC.itens.length;n++){var i=ORC.itens[n],p=prod(i);if(!(i.valor>0))return'Falta o valor de: '+p.n;if(p.e&&!i.tensao)return'Escolha a voltagem de: '+p.n}return''}
 function salvarOrc(depois,fechar){ORC.antigos=null;var d=JSON.parse(JSON.stringify(ORC));d.itens.forEach(function(i){var c=codigosDe(i);if(!i.codigo&&c.length===1&&prod(i).c.length>1)i.codigo=c[0];delete i.auto});
- chamar('salvarOrcamento',[d,!!fechar],function(){ORC.id=D.salvo;sujo=false;depois()})}
+ chamar('salvarOrcamento',[d,!!fechar],function(){ORC.id=D.salvo;ORC.cond=null;sujo=false;depois()})}
 
 function telaOrc(){return vista==='editor'&&ORC?telaEditor():vista==='previa'&&ORC?telaPrevia():vista==='precos'&&CAT?telaPrecos():telaListaOrc()}
 function telaListaOrc(){var g=D.eu.gestor,l=D.orcamentos.filter(function(o){return o.arquivado===(g&&verArq)});
@@ -291,8 +294,7 @@ function nomeCliente(c){var p=c.trim().split(/\s+/),t=norma(p[0]).replace(/\.$/,
 function saudacao(){var h=new Date().getHours();return h<5||h>=18?'Boa noite':h<12?'Bom dia':'Boa tarde'}
 // Mensagem aberta há tempo: a saudação acompanha a hora do envio.
 function naHora(t){return t.replace(/^(Bom dia|Boa tarde|Boa noite)(?=[,!])/,saudacao())}
-function msgOrc(o){var n=nomeCliente(o.cliente),q=saudacao()+(n?', '+n:'')+'! Tudo bem?';
- return q+' Aqui é '+o.vendedor.split(' ')[0]+', da '+D.loja+'. '+(o.vence<D.hoje?'A proposta do seu projeto venceu em '+data(o.vence)+'. Quer que eu confirme os valores para você?':(o.notas.some(function(n){return SIT[n.s]})?'A proposta do seu projeto vale até '+data(o.vence)+'. ':'Conseguiu ver a proposta do seu projeto? ')+'Se quiser ajustar algum item, é só me falar.')}
+function msgOrc(o){return molde(D.conf[o.vence<D.hoje?'msgVencida':o.notas.some(function(n){return SIT[n.s]})?'msgRetorno':'msgProposta'],{nome:nomeCliente(o.cliente),vendedor:o.vendedor.split(' ')[0],data:data(o.vence)})}
 function cartaoOrc(o){var ab=aberta===o.id,g=D.eu.gestor,s=seloOrc(o);
  function comCuidado(f){return function(e){if(sujo&&!certeza(e.currentTarget,'Descartar o que não foi salvo?'))return;f()}}
  return el('section',{className:'cartao'},[el('button',{type:'button',className:'topo','aria-expanded':String(ab),onclick:function(){aberta=ab?'':o.id;desenhar()}},[
@@ -308,10 +310,10 @@ function motivoOrc(o){var m=campo('motivo-'+o.id,'Por que arquivar este orçamen
  return el('form',{className:'alerta',onsubmit:function(e){e.preventDefault();var t=m.querySelector('textarea').value.trim();if(t.length<3)return avisar('Escreva o motivo para arquivar.',true);chamar('arquivarOrcamento',[o.id,true,t],function(){aberta=ARQ='';avisar('Orçamento arquivado')})}},[m,el('div',{className:'botoes'},[el('button',{type:'submit',className:'p'},'Arquivar com este motivo'),el('button',{type:'button',onclick:function(){ARQ='';desenhar()}},'Cancelar')])])}
 function historicoOrc(o){return o.notas.length?el('div',{},[el('h2',{},'Histórico')].concat(o.notas.map(function(n){return el('div',{className:'texto msg'},[el('div',{className:'nota'},dataHora(n.em)+' · '+n.por+' · '+(SIT[n.s]||{arquivado:'Arquivado',desarquivado:'Tirado do arquivo'}[n.s])),n.t||(SIT[n.s]?'Contato feito.':'Voltou para a lista.')])}))):null}
 function contatoOrc(o){
- var zap=o.telefone.replace(/\D/g,''),tx=el('textarea',{id:'zap-'+o.id,rows:4,value:msgOrc(o)}),nota=campo('nota-'+o.id,'O que o cliente disse (opcional)','textarea',''),px=campo('prox-'+o.id,'Próximo contato','date','','Em branco, o painel lembra na véspera de vencer. Se a véspera já passou, não há novo lembrete.'),
+ var zap=o.telefone.replace(/\D/g,''),tx=el('textarea',{id:'zap-'+o.id,rows:4,value:msgOrc(o)}),nota=campo('nota-'+o.id,'O que o cliente disse (opcional)','textarea',''),px=campo('prox-'+o.id,'Próximo contato','date','','Em branco, o painel lembra '+(D.conf.antesDeVencer===0?'no dia em que vence':D.conf.antesDeVencer===1?'na véspera de vencer':D.conf.antesDeVencer+' dias antes de vencer')+'. Se esse dia já passou, não há novo lembrete.'),
   sit=el('select',{id:'sit-'+o.id,style:'padding-left:8px;padding-right:2px',onchange:function(){px.hidden=/aprovado|perdido/.test(sit.value)}},Object.keys(SIT).map(function(x){return el('option',{value:x,selected:x===o.situacao},SIT[x])}));
  if(zap.length<12)zap='55'+zap;px.querySelector('input').min=D.hoje;px.hidden=!aberto(o);nota.querySelector('textarea').maxLength=500;
- return el('div',{},[aberto(o)?el('details',{},[el('summary',{},'Margem para negociar'),el('p',{},['À vista, você pode dar até 5% de desconto e chegar a ',el('b',{},comDesconto(Math.round(o.total*100))),'.']),el('p',{className:'nota'},'Se combinar o desconto, abra o orçamento, marque "Desconto combinado" e envie a proposta de novo.')]):null,
+ return el('div',{},[aberto(o)&&o.desconto?el('details',{},[el('summary',{},'Margem para negociar'),el('p',{},['À vista, você pode dar até '+pct(o.desconto)+' de desconto e chegar a ',el('b',{},comDesconto(Math.round(o.total*100),o.desconto)),'.']),el('p',{className:'nota'},'Se combinar o desconto, abra o orçamento, marque "Desconto combinado" e envie a proposta de novo.')]):null,
   aberto(o)?el('div',{},[el('label',{className:'c',htmlFor:tx.id},'Mensagem para '+o.telefone),tx,el('div',{className:'botoes'},[el('button',{type:'button',className:'p',onclick:function(){open('https://wa.me/'+zap+'?text='+encodeURIComponent(naHora(tx.value)),'_blank','noopener')}},'Abrir no WhatsApp'),el('button',{type:'button',onclick:function(){copiar(naHora(tx.value),'Mensagem copiada')}},'Copiar mensagem')])]):null,
   el('form',{onsubmit:function(e){e.preventDefault();chamar('acompanharOrcamento',[o.id,{situacao:sit.value,texto:nota.querySelector('textarea').value,proximo:px.hidden?'':px.querySelector('input').value}],function(){aberta=''})}},[
    el('h2',{},'Registrar contato'),el('div',{className:'dois'},[el('div',{},[el('label',{className:'c',htmlFor:sit.id},'Situação'),sit]),px]),nota,el('div',{className:'botoes'},el('button',{type:'submit'},'Salvar contato'))]),
@@ -342,15 +344,15 @@ function telaEditor(){
  ib.oninput=function(){achar()};achar();
  var filtros=el('div',{className:'dois'},[el('div',{},[el('label',{className:'c',htmlFor:'f-marca'},'Marca'),fm]),el('div',{},[el('label',{className:'c',htmlFor:'f-cat'},'Categoria'),fc])]);
  var f=el('form',{onsubmit:function(e){e.preventDefault();var x=falta();if(x)return avisar(x,true);salvarOrc(function(){vista='previa';scrollTo(0,0)},true)}},[
-  el('h2',{},ORC.id?'Editar orçamento':'Novo orçamento'),el('div',{className:'dois'},[cp('cliente','Cliente'),cp('telefone','Telefone do cliente','tel','Com DDD. Não sai na proposta.'),cp('vendedor','Vendedor'),cp('arquiteto','Arquiteto(a), opcional'),cp('cidade','Cidade, opcional'),cp('data','Data','date'),cp('validade','Validade em dias','number')]),
+  el('h2',{},ORC.id?'Editar orçamento':'Novo orçamento'),condMudou()?el('div',{className:'alerta'},'As condições da loja mudaram desde que esta proposta foi fechada. Se você salvar de novo, passam a valer as de hoje.'):null,el('div',{className:'dois'},[cp('cliente','Cliente'),cp('telefone','Telefone do cliente','tel','Com DDD. Não sai na proposta.'),cp('vendedor','Vendedor'),cp('arquiteto','Arquiteto(a), opcional'),cp('cidade','Cidade, opcional'),cp('data','Data','date'),cp('validade','Validade em dias','number')]),
   el('details',{open:!!(ORC.ambiente||ORC.uso||ORC.fase||ORC.prioridade)},[el('summary',{},'Projeto do cliente (opcional)'),el('div',{className:'dois'},[cp('ambiente','Ambiente','text','','Cozinha com ilha'),cp('uso','Uso'),cp('fase','Fase da obra'),cp('prioridade','Prioridade')])]),
-  el('details',{open:!!ORC.entrega},[el('summary',{},'WhatsApp da loja e entrega'),el('div',{className:'dois'},[cp('whatsapp','WhatsApp da loja'),cp('entrega','Texto de entrega','text','','Já incluída no valor, até 200 km de Nova Friburgo.')])]),
+  el('details',{open:!!ORC.entrega},[el('summary',{},'WhatsApp da loja e entrega'),el('div',{className:'dois'},[cp('whatsapp','WhatsApp da loja'),cp('entrega','Texto de entrega','text','',D.conf.entrega)])]),
   el('h2',{},'Produtos ('+ORC.itens.length+')'),el('div',{},ORC.itens.map(itemOrc)),el('h2',{},'Adicionar produto'),filtros,bus,res,
-  el('div',{className:'total'},[el('p',{},['No cartão, 10x sem juros ',el('b',{id:'t10'})]),el('p',{className:'grande'},['Investimento total ',el('b',{id:'tt'})])]),
-  el('details',{open:!!ORC.vista5},[el('summary',{},'Margem para negociar'),el('p',{},['À vista, você pode dar até 5% de desconto e chegar a ',el('b',{id:'tv'}),'.']),el('p',{className:'nota'},'O cliente não vê este desconto na proposta. Só marque abaixo depois de combinar com o cliente.'),
-   el('label',{className:'marca'},[el('input',{type:'checkbox',id:'vista5',checked:!!ORC.vista5,onchange:function(e){ORC.vista5=e.target.checked;sujo=true}}),el('span',{},'Desconto combinado: mostrar os 5% à vista na proposta')])]),
+  el('div',{className:'total'},[el('p',{},['No cartão, '+vezes(D.conf.parcelas),el('b',{id:'t10'})]),el('p',{className:'grande'},['Investimento total ',el('b',{id:'tt'})])]),
+  !D.conf.desconto?null:el('details',{open:!!ORC.vista5},[el('summary',{},'Margem para negociar'),el('p',{},['À vista, você pode dar até '+pct(D.conf.desconto)+' de desconto e chegar a ',el('b',{id:'tv'}),'.']),el('p',{className:'nota'},'O cliente não vê este desconto na proposta. Só marque abaixo depois de combinar com o cliente.'),
+   el('label',{className:'marca'},[el('input',{type:'checkbox',id:'vista5',checked:!!ORC.vista5,onchange:function(e){ORC.vista5=e.target.checked;sujo=true}}),el('span',{},'Desconto combinado: mostrar os '+pct(D.conf.desconto)+' à vista na proposta')])]),
   el('div',{className:'botoes'},[el('button',{type:'submit',className:'p'},'Salvar e ver a proposta'),el('button',{type:'button',onclick:function(){if(!ORC.cliente.trim())return avisar('Escreva o nome do cliente para salvar.',true);salvarOrc(function(){avisar('Rascunho salvo')})}},'Salvar rascunho'),el('button',{type:'button',onclick:function(){ir('lista')}},'Voltar')])]);
- f.contas=function(){var c=centavos(ORC);f.querySelector('#tt').textContent=real(c/100);f.querySelector('#t10').textContent=real(Math.round(c/10)/100);f.querySelector('#tv').textContent=comDesconto(c)};
+ f.contas=function(){var c=centavos(ORC);f.querySelector('#tt').textContent=real(c/100);f.querySelector('#t10').textContent=real(Math.round(c/D.conf.parcelas)/100);var tv=f.querySelector('#tv');if(tv)tv.textContent=comDesconto(c,D.conf.desconto)};
  f.id='editor';f.contas();f.append(sugestoes('cliente'),sugestoes('arquiteto'));completar(f);return f}
 function itemOrc(i,n){
  var p=prod(i),cx=el('section',{className:'cartao item'}),av=el('div'),cods=codigosDe({k:i.k,tensao:i.tensao});
@@ -392,12 +394,14 @@ function paginas(o){
   if(tit)s.append(X(52,100,larg||620,B(tit,34,esc?'#fff':PRETO,{g:1})));return s}
  function tab(cab,larg,ali,lin,tam,alt){return el('table',{style:'width:856pt;table-layout:fixed;border-collapse:collapse;font-size:'+tam+'pt;color:'+PRETO},[el('colgroup',{},larg.map(function(w){return el('col',{style:'width:'+w+'pt'})})),
   el('tbody',{},[cab].concat(lin).map(function(l,z){return el('tr',{style:'height:'+(z?alt:22)+'pt'},l.map(function(c,k){return el(z?'td':'th',{style:'border-bottom:.75pt solid '+LINHA+';padding:3pt 6pt;vertical-align:middle;overflow-wrap:anywhere;text-align:'+ali[k]+(z?'':';font-size:10pt;color:'+BRONZE)},c)}))}))])}
- var A='ambientes/',dt=o.data.split('-').map(Number),val=Math.max(1,Math.floor(o.validade)||5),fim=new Date(Date.UTC(dt[0],dt[1]-1,dt[2]+val)).toISOString().slice(0,10);
+ var A='ambientes/',dt=o.data.split('-').map(Number),val=Math.max(1,Math.floor(o.validade)||D.conf.validade),fim=new Date(Date.UTC(dt[0],dt[1]-1,dt[2]+val)).toISOString().slice(0,10);
  function br(d){return d.split('-').reverse().join('/')}
- var ate=br(fim),dias=val+(val===1?' dia':' dias'),c=centavos(o),tot=real(c/100),x10=real(Math.round(c/10)/100),avista=o.vista5?comDesconto(c):'',ent=o.entrega||'Já incluída no valor, até 200 km de Nova Friburgo.',s,k;
+ var ate=br(fim),dias=val+(val===1?' dia':' dias'),c=centavos(o),tot=real(c/100),K1=condDe(o),nx=K1.parcelas,x10=real(Math.round(c/nx)/100),pd=pct(K1.desconto),avista=o.vista5&&K1.desconto?comDesconto(c,K1.desconto):'',ent=o.entrega||K1.entrega,s,k;
+ function frase(t){t=t.split(/\.\s/)[0].replace(/\.$/,'');return t[0].toLowerCase()+t.slice(1)}
+ function pares(t){return t.split('\n').map(function(l){var i=l.indexOf(':');return[l.slice(0,i).trim(),l.slice(i+1).trim()]})}
  var it=o.itens.map(function(i){var p=prod(i),t=tensaoDe(i);return{i:i,p:p,n:un(p.n),cod:codigosDe(i).join(', '),t:un(t),res:!t?'a confirmar':/\d/.test(t)?un(t):'sem tensão indicada',tot:real(Math.round(i.valor*100)*i.qtd/100)}});
 
- s=pg(true);s.append(I(A+'cozinha-escura-larga.jpg',0,0,960,540,'100% 50%'),I('logo-clara.png',60,64,210,0,'','Casa Nobre Conceito'),X(60,250,430,[B('PROPOSTA DE PROJETO',12,BRONZECL),B(o.cliente,34,'#fff',{g:1,m:6}),o.arquiteto?B('Projeto de '+o.arquiteto,16,TXTCL,{m:8}):null],200),X(60,462,400,B('Projetos únicos merecem uma experiência à altura.',14,TXTCL)));
+ s=pg(true);s.append(I(A+'cozinha-escura-larga.jpg',0,0,960,540,'100% 50%'),I('logo-clara.png',60,64,210,0,'','Casa Nobre Conceito'),X(60,250,430,[B('PROPOSTA DE PROJETO',12,BRONZECL),B(o.cliente,34,'#fff',{g:1,m:6}),o.arquiteto?B('Projeto de '+o.arquiteto,16,TXTCL,{m:8}):null],200),X(60,462,400,B(D.conf.capa,14,TXTCL)));
 
  s=pg(false,'Identificação do projeto','Um projeto pensado\npara você.',500);s.append(I(A+'coifa-de-ilha.jpg',580,100,328,380));
  [['Cliente',o.cliente],['Arquiteto(a)',o.arquiteto],['Cidade',o.cidade],['Data',br(o.data)],['Validade',dias+', até '+ate],['Atendimento',o.vendedor]].filter(function(x){return x[1]}).forEach(function(x,k){var px=52+k%2*256,py=228+Math.floor(k/2)*84;s.append(X(px,py,232,[rot(x[0]),B(x[1],16,PRETO,{m:3})],62),R(px,py+66,232,.75,LINHA))});
@@ -405,13 +409,13 @@ function paginas(o){
  var pj=[['Ambiente',o.ambiente],['Uso',o.uso],['Fase da obra',o.fase],['Prioridade',o.prioridade]].filter(function(x){return x[1]});
  if(pj.length){s=pg(false,'O seu projeto','O que entendemos\ndo seu espaço.',500);s.append(I(A+'cozinha-clara-com-ilha.jpg',580,100,328,380),X(52,215,488,pj.map(function(x){return el('div',{style:'display:flex;gap:8pt;margin-bottom:20pt;align-items:baseline'},[el('div',{style:'flex:0 0 110pt'},rot(x[0])),B(x[1],15,PRETO)])}),222),X(52,446,488,B('A seleção das próximas páginas parte destas informações. Se algo mudou, avise antes de aprovar.',12,TXT)))}
 
- s=pg(true,'Quem somos','Desde 2013,\nconstruindo confiança.',460,1);s.append(I(A+'sala-com-mesa-e-adegas.jpg',540,0,420,540,'70% 50%'),num('#fff'),X(52,225,430,[B('A Casa Nobre Home Center nasceu em 2013, em Nova Friburgo, como loja de materiais de construção, e cresceu até se tornar um home center.',16,TXTCL),B('A Casa Nobre Conceito é a nova etapa dessa história, dedicada aos eletrodomésticos de alto padrão. Trouxemos para ela o que aprendemos ao lado de quem constrói.',16,TXTCL,{m:16})],280));
+ s=pg(true,'Quem somos',D.conf.quemTitulo,460,1);s.append(I(A+'sala-com-mesa-e-adegas.jpg',540,0,420,540,'70% 50%'),num('#fff'),X(52,225,430,D.conf.quemTexto.split(/\n\s*\n/).map(function(t,k){return B(t,16,TXTCL,k?{m:16}:{})}),280));
 
  s=pg(false,'Como acompanhamos','Do projeto à sua casa.');
- [['Escolha','Entendemos o projeto e orientamos cada equipamento.'],['Visita à obra','Conferimos o espaço, os pontos e as medidas.'],['Gabarito','Após a compra, as medidas seguem para a marcenaria.'],['Entrega','Conferimos cada produto com você na chegada.'],['Pós-venda','Se precisar de assistência técnica, nós acionamos.']].forEach(function(x,k){var px=52+k*175;s.append(X(px,220,60,B(String(k+1),40,BRONZE,{g:1})),R(px,282,156,.75,LINHA),X(px,298,154,[B(x[0],17,PRETO,{b:1}),B(x[1],14,TXT,{m:6})]))});
+ pares(D.conf.etapas).forEach(function(x,k){var px=52+k*175;s.append(X(px,220,60,B(String(k+1),40,BRONZE,{g:1})),R(px,282,156,.75,LINHA),X(px,298,154,[B(x[0],17,PRETO,{b:1}),B(x[1],14,TXT,{m:6})],180))});
 
  s=pg(false,'Nossas marcas','Excelência em\ndiferentes expressões.',500);s.append(I(A+'area-gourmet.jpg',580,100,328,380));
- [['ELETTROMEC','Design e funcionalidade'],['INVITA','Soluções contemporâneas'],['FALMEC','Tecnologia em extração'],['FULGOR MILANO','Desempenho italiano'],['VIKING','Inspiração profissional']].forEach(function(x,k){var y=222+k*52;s.append(X(52,y,200,B(x[0],16,PRETO,{b:1})),X(260,y+1,280,B(x[1],14,TXT)),R(52,y+36,488,.75,LINHA))});
+ pares(D.conf.marcas).forEach(function(x,k){var y=222+k*52;s.append(X(52,y,200,B(x[0],16,PRETO,{b:1})),X(260,y+1,280,B(x[1],14,TXT)),R(52,y+36,488,.75,LINHA))});
 
  it.forEach(function(x){var p=x.p,i=x.i,mi=[];s=pg(false,'Equipamento do projeto','',0,1);s.append(R(510,0,450,540,'#fff'),num(BRONZE));
   var sp=[['Código',x.cod]].concat(p.d?[['Medidas (L × A × P)',un(p.d)]]:[],p.s,x.t?[['Tensão',x.t]]:[]);
@@ -423,22 +427,22 @@ function paginas(o){
  var pags=Math.ceil(it.length/5);
  for(k=0;k<pags;k++){s=pg(false,'Investimento',pags>1?'A sua seleção ('+(k+1)+' de '+pags+')':'A sua seleção');
   s.append(X(52,156,856,tab(['','EQUIPAMENTO','MEDIDAS','QTD.','UNITÁRIO','TOTAL'],[70,336,170,50,115,115],['left','left','left','center','right','right'],it.slice(k*5,k*5+5).map(function(x){return[el('img',{src:fotoDe(x.p,x.i.foto),alt:'',style:'display:block;width:56pt;height:40pt;object-fit:contain'}),[x.n,el('div',{style:'font-size:10pt;color:'+TXT},x.p.m+' · '+x.cod)],un(x.p.d),String(x.i.qtd),real(x.i.valor),x.tot]}),12,46),k===pags-1?274:350));
-  if(k===pags-1)s.append(X(52,443,440,[B('No cartão: 10 x '+x10+' sem juros',14,PRETO),avista?B('À vista, com 5% de desconto: '+avista,14,PRETO,{m:4}):null]),X(520,449,160,B('INVESTIMENTO TOTAL',11,BRONZE,{b:1})),X(680,437,228,B(tot,25,PRETO,{g:1,d:1})))}
+  if(k===pags-1)s.append(X(52,443,440,[B(nx>1?'No cartão: '+nx+' x '+x10+' sem juros':'No cartão: '+x10,14,PRETO),avista?B('À vista, com '+pd+' de desconto: '+avista,14,PRETO,{m:4}):null]),X(520,449,160,B('INVESTIMENTO TOTAL',11,BRONZE,{b:1})),X(680,437,228,B(tot,25,PRETO,{g:1,d:1})))}
 
  s=pg(false,'Condições','Tudo combinado, com clareza.',800);
- [['Pagamento','Até 10 vezes sem juros no cartão ou à vista'+(avista?' com 5% de desconto.':'.')],['Prazo','De 20 a 30 dias úteis após a aprovação. Os produtos são pedidos sob encomenda.'],['Entrega',ent],['Instalação','Não faz parte desta proposta. Deve ser feita por um profissional qualificado.'],['Garantia','Conforme o fabricante de cada equipamento.'],['Validade',dias+', até '+ate+'. Depois disso, os valores precisam ser confirmados.']].forEach(function(x,k){var px=52+k%2*440,y=195+Math.floor(k/2)*98;s.append(X(px,y,400,[B(x[0].toUpperCase(),11,BRONZE,{b:1}),B(x[1],15,PRETO,{m:4})],74),R(px,y+78,416,.75,LINHA))});
+ [['Pagamento',(nx>1?'Até '+nx+' vezes sem juros no cartão ou à vista':'No cartão, em uma vez, ou à vista')+(avista?' com '+pd+' de desconto.':'.')],['Prazo',K1.prazo],['Entrega',ent],['Instalação',K1.instalacao],['Garantia',K1.garantia],['Validade',dias+', até '+ate+'. Depois disso, os valores precisam ser confirmados.']].forEach(function(x,k){var px=52+k%2*440,y=195+Math.floor(k/2)*98;s.append(X(px,y,400,[B(x[0].toUpperCase(),11,BRONZE,{b:1}),B(x[1],15,PRETO,{m:4})],74),R(px,y+78,416,.75,LINHA))});
 
- for(k=0;k<pags;k++){s=pg(true,'Antes da obra','Cada detalhe importa.',800);s.append(X(52,178,856,it.slice(k*5,k*5+5).map(function(x){return el('div',{style:'display:flex;gap:18pt;margin-bottom:14pt'},[el('div',{style:'flex:0 0 330pt'},B(x.n,14,BRONZECL,{b:1})),el('div',{style:'flex:1;min-width:0'},B((mai(un(x.p.p))+' Tensão: '+x.res+'.').trim(),14,TXTCL))])}),268),X(52,458,800,B('Confirme os pontos e a tensão com o eletricista. Marcenaria e bancada só devem ser cortadas depois de receber o gabarito.',14,'#fff')))}
+ for(k=0;k<pags;k++){s=pg(true,'Antes da obra','Cada detalhe importa.',800);s.append(X(52,178,856,it.slice(k*5,k*5+5).map(function(x){return el('div',{style:'display:flex;gap:18pt;margin-bottom:14pt'},[el('div',{style:'flex:0 0 330pt'},B(x.n,14,BRONZECL,{b:1})),el('div',{style:'flex:1;min-width:0'},B((mai(un(x.p.p))+' Tensão: '+x.res+'.').trim(),14,TXTCL))])}),268),X(52,458,800,B(D.conf.avisoObra,14,'#fff')))}
 
- s=pg(true,'Próximo passo','Vamos realizar\nesse projeto juntos.',460,1);s.append(I(A+'fornos-embutidos-madeira.jpg',540,0,420,540),num('#fff'),X(52,218,440,[o.arquiteto?'Revise a seleção com quem assina o projeto.':'Revise a seleção com calma.','Responda pelo WhatsApp com "aprovado" ou com os ajustes. Se estivermos juntos, assine o resumo a seguir.','Combinamos a visita à obra e o gabarito.'].map(function(t,k){return el('div',{style:'display:flex;margin-bottom:14pt'},[el('div',{style:'flex:0 0 30pt'},B(String(k+1),16,BRONZECL,{g:1})),B(t,16,TXTCL)])}),185),R(52,414,240,.75,BRONZECL),X(52,424,440,[B(o.vendedor,17,'#fff',{b:1}),B('Vendedor · Casa Nobre Conceito',13,TXTCL,{m:3}),B((o.whatsapp?'WhatsApp '+o.whatsapp+' · ':'')+'@casanobre.conceito',13,TXTCL,{m:2})]));
+ s=pg(true,'Próximo passo','Vamos realizar\nesse projeto juntos.',460,1);s.append(I(A+'fornos-embutidos-madeira.jpg',540,0,420,540),num('#fff'),X(52,218,440,[o.arquiteto?'Revise a seleção com quem assina o projeto.':'Revise a seleção com calma.','Responda pelo WhatsApp com "aprovado" ou com os ajustes. Se estivermos juntos, assine o resumo a seguir.','Combinamos a visita à obra e o gabarito.'].map(function(t,k){return el('div',{style:'display:flex;margin-bottom:14pt'},[el('div',{style:'flex:0 0 30pt'},B(String(k+1),16,BRONZECL,{g:1})),B(t,16,TXTCL)])}),185),R(52,414,240,.75,BRONZECL),X(52,424,440,[B(o.vendedor,17,'#fff',{b:1}),B('Vendedor · Casa Nobre Conceito',13,TXTCL,{m:3}),B((o.whatsapp?'WhatsApp '+o.whatsapp+' · ':'')+D.conf.instagram,13,TXTCL,{m:2})]));
 
  function quad(t,m){return el('div',{style:'display:flex;gap:9pt;align-items:center;margin-top:'+m+'pt'},[el('i',{style:'width:11pt;height:11pt;border:.75pt solid '+PRETO}),B(t,13,PRETO)])}
  for(var f=0;f<it.length;){var resta=it.length-f,ult=resta<=7,q=ult?resta:Math.min(14,resta-1),lote=it.slice(f,f+q);f+=q;
   s=pg(false,'Resumo e aprovação',ult?'Resumo da proposta':'Resumo da proposta (continua)',800);
   s.append(X(52,148,856,tab(['EQUIPAMENTO','CÓDIGO','TENSÃO','QTD.','TOTAL'],[340,206,120,50,140],['left','left','left','center','right'],lote.map(function(x){return[x.n,x.cod,x.res,String(x.i.qtd),x.tot]}),11,22),ult?182:360));
   if(!ult)continue;
-  s.append(X(58,338,460,[rot('Forma de pagamento'),quad('Cartão, até 10 x '+x10+' sem juros',3),quad(avista?'À vista, com 5% de desconto: '+avista:'À vista',3)]),X(514,356,160,B('INVESTIMENTO TOTAL',11,BRONZE,{b:1})),X(674,344,228,B(tot,25,PRETO,{g:1,d:1})),
-   X(58,402,844,B('Prazo: de 20 a 30 dias úteis após a aprovação. Entrega: '+(ent[0].toLowerCase()+ent.slice(1)).replace(/\.$/,'')+'. Instalação: não faz parte desta proposta. Garantia: conforme o fabricante. Proposta válida até '+ate+'.',11,TXT),36));
+  s.append(X(58,338,460,[rot('Forma de pagamento'),quad(nx>1?'Cartão, até '+nx+' x '+x10+' sem juros':'Cartão: '+x10,3),quad(avista?'À vista, com '+pd+' de desconto: '+avista:'À vista',3)]),X(514,356,160,B('INVESTIMENTO TOTAL',11,BRONZE,{b:1})),X(674,344,228,B(tot,25,PRETO,{g:1,d:1})),
+   X(58,402,844,B('Prazo: '+frase(K1.prazo)+'. Entrega: '+(ent[0].toLowerCase()+ent.slice(1)).replace(/\.$/,'')+'. Instalação: '+frase(K1.instalacao)+'. Garantia: '+frase(K1.garantia)+'. Proposta válida até '+ate+'.',11,TXT),36));
   [[o.cliente,'Cliente, de acordo com esta proposta'],[o.vendedor,'Vendedor · Casa Nobre Conceito'],['Local e data','']].forEach(function(x,k){var px=58+k*288;s.append(R(px,474,268,.75,PRETO),X(px,479,268,[B(x[0],13,PRETO,{b:1}),x[1]?B(x[1],11,TXT,{m:1}):null],46))})}
  return L}
 
@@ -578,7 +582,7 @@ function corpoEnt(e){
  if(!fim&&!e.arquivado&&!e.pendente){
   if(e.etapa==='agendada')b.push(bt('Saí para entrega',function(){etapa('caminho')},true));
   if(e.etapa==='caminho'){
-   b.push(bt('Avisar o cliente no WhatsApp',function(){open('https://wa.me/'+numeroZap(e.telefone)+'?text='+encodeURIComponent(saudacao()+(n?', '+n:'')+'! Aqui é '+eu+', da '+D.loja+'. Estou a caminho com a sua entrega. Vou compartilhar a minha localização nesta conversa para você acompanhar.'),'_blank','noopener')},true),bt('Cheguei',cheguei));
+   b.push(bt('Avisar o cliente no WhatsApp',function(){open('https://wa.me/'+numeroZap(e.telefone)+'?text='+encodeURIComponent(molde(D.conf.msgEntrega,{nome:n,vendedor:eu})),'_blank','noopener')},true),bt('Cheguei',cheguei));
    c.append(el('div',{className:'alerta'},[el('b',{},'Para o cliente acompanhar no mapa: '),'avise pelo WhatsApp e, na mesma conversa, toque em anexar, Localização, Localização em tempo real. Escolha 1 hora. Ao terminar, toque em Parar de compartilhar.']))}
   b.push(bt('Abrir a rota',function(){open('https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(e.endereco),'_blank','noopener')}))}
  function cheguei(){if(ocupado)return;if(!navigator.geolocation)return etapa('chegou');travar(true);avisar('Pegando o local...');var foi=false;
@@ -694,6 +698,41 @@ function paginasEnt(e,im){var L=[],n=0,its=e.itens.split('\n'),junto=its.length<
  return L}
 addEventListener('beforeunload',function(e){if(Object.keys(PEND).length)e.preventDefault()});
 
+// ---------- configurações, só para o gestor (montar.py junta este arquivo com Pagina.html) ----------
+// Troca [saudação], [nome], [vendedor], [loja] e [data]. Sem nome, a vírgula antes dele também sai.
+function molde(t,v){if(!v.nome)t=t.replace(/,?[ ]?\[nome\]/g,'');return t.replace(/\[(saudação|nome|vendedor|loja|data)\]/g,function(m,c){return c==='saudação'?saudacao():c==='loja'?D.loja:v[c]===undefined?m:v[c]})}
+function pct(n){return String(n).replace('.',',')+'%'}
+function vezes(n){return n>1?n+'x sem juros ':'em uma vez '}
+// [chave, nome do campo, tipo, dica]
+var CONFS=[
+ ['Loja','WhatsApp e Instagram que saem na proposta.',[['whatsapp','WhatsApp da loja','tel','Entra nos próximos orçamentos. Os que já existem ficam como estão.'],['instagram','Instagram da loja','text']]],
+ ['Condições da proposta','Valem para as próximas propostas. As já fechadas continuam com as condições do dia em que foram salvas.',[['parcelas','Parcelas sem juros no cartão','number','De 1 a 24.'],['desconto','Desconto máximo à vista, em %','number','O vendedor vê como margem para negociar. Com 0, a opção some.'],['validade','Validade da proposta, em dias','number','O vendedor ainda pode mudar em cada orçamento.'],
+  ['prazo','Prazo','textarea','No resumo para assinar sai só a primeira frase. O mesmo vale para instalação e garantia.'],['entrega','Entrega','textarea'],['instalacao','Instalação','textarea'],['garantia','Garantia','textarea']]],
+ ['Lembretes','Quando o painel avisa.',[['primeiroContato','Primeiro contato, dias depois de fechar a proposta','number'],['antesDeVencer','Novo contato, dias antes de a proposta vencer','number','Os contatos já marcados não mudam.'],['aniversarioDias','Aniversários: mostrar os próximos dias','number','De 1 a 30.'],['notaPresente','Lembrete sobre presente, na aba Aniversários','textarea']]],
+ ['Mensagens do WhatsApp','O que estiver entre colchetes o painel troca sozinho: [saudação], [nome], [vendedor], [loja] e [data]. [data] só funciona nas mensagens de proposta e é o dia em que ela vence.',[['msgAniversario','Aniversário, no dia','textarea'],['msgAniversarioDepois','Aniversário, alguns dias depois','textarea'],['msgProposta','Proposta: primeiro contato','textarea'],['msgRetorno','Proposta: depois do primeiro contato','textarea'],['msgVencida','Proposta vencida','textarea'],['msgEntrega','Entrega a caminho','textarea']]],
+ ['Textos da proposta','Mudam em todas as propostas, inclusive quando você abre uma antiga.',[['capa','Frase da capa','textarea'],['quemTitulo','Quem somos: título','textarea','Curto, em até duas linhas.'],['quemTexto','Quem somos: texto','textarea','Deixe uma linha em branco entre os parágrafos.'],['etapas','Como acompanhamos','textarea','Uma etapa por linha, até 5. Escreva o título, dois pontos e o texto.'],['marcas','Nossas marcas','textarea','Uma marca por linha, até 5. Escreva o nome, dois pontos e a frase.'],['avisoObra','Aviso antes da obra','textarea']]]
+];
+function abrirConf(){aba='conf';aberta='';vista='lista';var no=null;form=function(){return no||(no=telaConf())};desenhar();scrollTo(0,0)}
+function telaConf(){
+ function ir2(a,v){return function(){form=null;aba=a;vista='lista';if(v)comCatalogo(function(){ir(v)});else desenhar();scrollTo(0,0)}}
+ var at=[tem('orcamentos')?['Tabela de preços',ir2('orc','precos')]:null,tem('produtos')?['Produtos e fotos',ir2('prod')]:null,tem('pessoas')?['Pessoas e acessos',ir2('pessoas')]:null].filter(Boolean);
+ return el('div',{},[el('h2',{},'Configurações'),el('p',{className:'nota'},'Só o gestor vê esta tela. Campo em branco volta ao texto original. Quem já está com o painel aberto recebe a mudança em até 5 minutos.'),
+  el('div',{className:'botoes',style:'margin-bottom:18px'},at.map(function(x){return el('button',{type:'button',onclick:x[1]},x[0])}))].concat(CONFS.map(secaoConf)))}
+function secaoConf(s){
+ var cs=s[2].map(function(c){
+  var id='cf-'+c[0],x=campo(id,c[1],c[2],'',c[3]),i=x.querySelector('input,textarea'),ex=/^msg/.test(c[0])?el('p',{className:'texto msg nota'}):null,q=el('small',{className:'nota',style:'display:block'});
+  if(c[2]==='textarea')i.rows=/^msg|quemTexto|etapas|marcas/.test(c[0])?5:2;
+  if(c[2]==='number'){i.step=c[0]==='desconto'?'0.5':'1';i.min=/desconto|antesDeVencer/.test(c[0])?0:1;i.inputMode=c[0]==='desconto'?'decimal':'numeric'}
+  function exemplo(){if(ex)ex.textContent='Exemplo: '+molde(i.value.trim()||D.confInfo.original[c[0]],{nome:'Marina',vendedor:D.eu.nome.split(' ')[0],data:/Proposta|Retorno|Vencida/.test(c[0])?data(D.hoje):undefined})}
+  function por(v){i.value=v;exemplo()}
+  function atual(){por(D.conf[c[0]]);var m=D.confInfo.mudou[c[0]];q.textContent=m?'Mudado por '+m.por+' em '+dataHora(m.em):''}
+  i.addEventListener('input',exemplo);if(ex)x.append(ex);x.append(q);atual();return{k:c[0],rot:c[1],no:x,i:i,atual:atual,por:por}});
+ var sub=el('span',{className:'nota'});
+ return el('details',{className:'cartao',style:'margin-top:0;padding:4px 18px'},[el('summary',{},s[0]),el('form',{style:'padding-bottom:18px',noValidate:true,onsubmit:function(e){e.preventDefault();
+   var d={},r={};cs.forEach(function(c){if(c.i.validity.badInput)d[c.k]='x';else d[c.k]=c.i.value;r[c.k]=c.rot;});
+   chamar('salvarConfig',[d,r],function(){travar(false);cs.forEach(function(c){c.atual()});sub.textContent='';setTimeout(function(){avisar('Configurações salvas')})})}},[el('p',{className:'nota',style:'margin:0'},s[1])].concat(cs.map(function(c){return c.no}),
+  el('div',{className:'botoes'},[el('button',{type:'submit',className:'p'},'Salvar'),el('button',{type:'button',onclick:function(){cs.forEach(function(c){c.por(D.confInfo.original[c.k])});sub.textContent='Textos originais de volta nos campos. Falta salvar.'}},'Voltar ao original')]),sub))])}
+
 // ---------- produtos (montar.py junta este arquivo com Pagina.html) ----------
 var PRODF={q:'',m:'',x:false,todos:false};
 // Foto que veio do painel fica no Drive e chega depois: a imagem nasce vazia e é trocada quando a foto baixa.
@@ -764,6 +803,7 @@ function formPessoa(p){var ed=!!p;p=p||{abas:['tarefas'],ativo:true};var eu=p.id
   el('label',{className:'marca',hidden:!ed},[el('input',{type:'checkbox',id:'ativo',checked:p.ativo,disabled:eu}),'Acesso ativo']),
   el('div',{className:'botoes'},[el('button',{type:'submit',className:'p'},'Salvar pessoa'),el('button',{type:'button',onclick:function(){form=null;desenhar()}},'Cancelar'),
    ed&&!eu?el('button',{type:'button',onclick:function(){if(!this.dataset.certeza){this.dataset.certeza='1';this.textContent='A senha atual para de funcionar. Continuar?';return}chamar('trocarLink',[p.id],function(){form=null;aba='pessoas';avisar('Pronto. Mande o link novo para a pessoa.')})}},'Pedir senha nova'):null])])}
+$('conf').onclick=abrirConf;
 setInterval(espiar,300000);document.addEventListener('visibilitychange',espiar);
 $('sair').onclick=function(){if(sujo&&!certeza(this,'Sair sem salvar o orçamento?'))return;function f(){ORC=null;sujo=false;$('sair').textContent='Sair';delete $('sair').dataset.certeza;fora()}pedir('sair',[K],f,f)};
 try{K=localStorage.getItem('painel-sessao')||''}catch(e){}
