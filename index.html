@@ -121,7 +121,7 @@ function avisos(){return{minhas:tem('tarefas')?D.tarefas.filter(agora).length:0,
 function espiar(){if(!D||!K||ocupado||document.hidden)return;var antes=D;
  google.script.run.withSuccessHandler(function(r){if(D!==antes||ocupado)return;D=r;var f=document.activeElement;if(form||aberta||aba==='orc'&&vista!=='lista'||f&&f.closest('#tela')){pintar();return}desenhar()}).withFailureHandler(function(){}).carregar(K)}
 // Página aberta desde antes de uma atualização: oferece a versão nova. Mude junto com VERSAO do Codigo.gs.
-var VPAG=11;
+var VPAG=12;
 function versaoNova(){if(!(D.versao>VPAG)||$('versao-nova'))return;$('abas').after(el('div',{id:'versao-nova',className:'alerta',role:'status'},['O painel tem uma versão nova. ',el('button',{type:'button',onclick:function(){location.replace(location.pathname+'?v='+Date.now())}},'Atualizar')]))}
 function pintar(){versaoNova();var q=avisos(),t=q.minhas+q.aniv+q.orc+q.ent;document.title=(t?'('+t+') ':'')+'Gestão';
  document.querySelectorAll('#abas button').forEach(function(b){var v=q[b.dataset.aba],o=b.querySelector('.bola');if(o)o.remove();
@@ -149,6 +149,7 @@ function cartao(t,meu){
 function corpo(t,meu){
  var c=el('div',{className:'corpo'});
  if(!meu)c.append(el('p',{className:'nota'},[t.vistoEm?'Visualizou em '+dataHora(t.vistoEm):'Ainda não visualizou',t.feitoEm?'Concluiu em '+dataHora(t.feitoEm):''].filter(String).join(' · ')));
+ if(t.criadaPor&&t.criadaPor!==D.eu.id&&t.por)c.append(el('p',{className:'nota'},'Criada por '+t.por));
  if(t.descricao)c.append(el('p',{className:'texto'},t.descricao));
  if(t.itens.length)c.append(el('ul',{},t.itens.map(function(i,n){
   var tx=i.u&&link(i.u)?el('a',{href:i.u,target:'_blank',rel:'noopener noreferrer'},i.t):el('span',{},i.t);
@@ -199,13 +200,13 @@ function corpoAniv(a){
   el('p',{className:'nota'},'O WhatsApp abre com a mensagem escrita. Quem envia é você.'),el('div',{className:'botoes'},b.filter(function(x){return x&&x.tagName==='BUTTON'}))].concat(b.filter(function(x){return x&&x.tagName!=='BUTTON'})))}
 
 function telaEquipe(){
- var v=D.tarefas.filter(function(t){return t.arquivada!=='sim'}),n={todas:v.length,nao:0,viu:0,feito:0,atrasada:0};
+ var tds=D.tarefas.filter(function(t){return D.eu.gestor||t.criadaPor===D.eu.id}),v=tds.filter(function(t){return t.arquivada!=='sim'}),n={todas:v.length,nao:0,viu:0,feito:0,atrasada:0};
  function ch(t){var e=estado(t)[0];return e||'nao'}v.forEach(function(t){n[ch(t)]++});
  var op=[['todas','Todas ('+n.todas+')'],['atrasada','Atrasadas ('+n.atrasada+')'],['nao','Não viu ('+n.nao+')'],['viu','Visualizou ('+n.viu+')'],['feito','Feitas ('+n.feito+')'],['arq','Arquivadas']];
- var l=(filtro==='arq'?D.tarefas.filter(function(t){return t.arquivada==='sim'}):v.filter(function(t){return filtro==='todas'||ch(t)===filtro})).filter(function(t){return !pessoa||t.pessoa===pessoa})
+ var l=(filtro==='arq'?tds.filter(function(t){return t.arquivada==='sim'}):v.filter(function(t){return filtro==='todas'||ch(t)===filtro})).filter(function(t){return !pessoa||t.pessoa===pessoa})
   .sort(function(a,b){return (a.prazo||'9')<(b.prazo||'9')?-1:1});
  function sel(rot,ops,val,f){return el('label',{className:'c'},[rot,el('select',{onchange:function(e){f(e.target.value);aberta='';desenhar()}},ops.map(function(o){return el('option',{value:o[0],selected:o[0]===val},o[1])}))])}
- return el('div',{},[el('div',{className:'botoes'},[el('button',{type:'button',className:'p',onclick:function(){abrirForm(null)}},'Nova tarefa'),el('button',{type:'button',onclick:function(){chamar('carregar',[])}},'Atualizar')]),
+ return el('div',{},[el('div',{className:'botoes'},[el('button',{type:'button',className:'p',onclick:function(){abrirForm(null)}},'Nova tarefa'),el('button',{type:'button',onclick:function(){chamar('carregar',[])}},'Atualizar')]),D.eu.gestor?null:el('p',{className:'nota'},'Aqui ficam as tarefas que você criou. O gestor vê todas.'),
   el('div',{className:'dois'},[sel('Situação',op,filtro,function(x){filtro=x}),sel('Pessoa',[['','Todas']].concat(D.pessoas.map(function(p){return[p.id,p.nome]})),pessoa,function(x){pessoa=x})]),
   el('div',{style:'margin-top:16px'},l.length?l.map(function(t){return cartao(t,false)}):el('p',{className:'vazio'},'Nenhuma tarefa aqui.'))])}
 
@@ -808,7 +809,7 @@ function formProd(p){
 
 // Aba, nome e o que ela libera. Os códigos são os mesmos de LIBERA, em Codigo.gs.
 var LIBERA=[['tarefas','Tarefas','recebe e marca as próprias tarefas'],['aniversarios','Aniversários','vê as datas, manda mensagem e marca'],['orcamentos','Orçamentos','monta propostas, vê os preços e só os próprios orçamentos'],
- ['entregas','Entregas','agenda entregas e registra fotos e assinatura. Vê as que criou, vai fazer ou vendeu; o gestor vê todas'],['produtos','Produtos','adiciona e altera produtos do catálogo. Preço, só o gestor muda'],['cadastro','Cadastro','cadastra arquitetos e os próprios clientes'],['acompanhar','Acompanhar','cria tarefas e vê as de todos'],['pessoas','Pessoas','é gestor: cadastra pessoas, libera abas e, com Orçamentos marcado, vê os de todos e muda preços. Com Cadastro marcado, vê todos os clientes']];
+ ['entregas','Entregas','agenda entregas e registra fotos e assinatura. Vê as que criou, vai fazer ou vendeu; o gestor vê todas'],['produtos','Produtos','adiciona e altera produtos do catálogo. Preço, só o gestor muda'],['cadastro','Cadastro','cadastra arquitetos e os próprios clientes'],['acompanhar','Acompanhar','cria tarefas para qualquer pessoa e acompanha as que criou; o gestor acompanha todas'],['pessoas','Pessoas','é gestor: cadastra pessoas, libera abas e, com Orçamentos marcado, vê os de todos e muda preços. Com Cadastro marcado, vê todos os clientes']];
 function telaPessoas(){
  return el('div',{},[el('p',{className:'nota'},'O link de cada pessoa serve uma vez, para ela criar a senha. Mande só para ela, nunca em grupo.'),
   el('button',{type:'button',className:'p',onclick:function(){abrirPessoa(null)}},'Adicionar pessoa'),
